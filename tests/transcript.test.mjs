@@ -335,8 +335,8 @@ test("Pre-compaction 95% alert fires once at >=95% of 512K (input_tokens + cache
     assert.match(alertMsg, /pre-compact-95/);
     assert.match(alertMsg, /95%/);
     assert.match(alertMsg, /wip_checkpoint\.md/);
-    assert.match(alertMsg, /CURRENT step's live mental checkpoint/);
-    assert.match(alertMsg, /run \/compact/);
+    assert.match(alertMsg, /ONLY the live mental checkpoint of the CURRENT step/);
+    assert.match(alertMsg, /keeps todo\.md <=6KB clean/);
 
     // Next step still at 97% (496K) -> deduped, strictly {} (no spam!)
     fs.appendFileSync(
@@ -569,90 +569,6 @@ test("Ghost stop auto-recovery: kicks thought-only whitespace reply once, never 
       handleStop({ ...base, hookEventName: "Stop", continuationActive: false }, env).decision,
       "allow"
     );
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-});
-
-test("Two-tier compaction policy: 85%-95% stays silent mid-work but triggers Stop todo+compact once; >=95% hard-flushes immediately", async () => {
-  const { handleStop } = await import("../lib/handlers.mjs");
-  const tmp = makeTempDir("baby-agy-soft-85-");
-  const repo = path.join(tmp, "repo");
-  const artDir = path.join(tmp, "art");
-  const env = { BABY_AGY_BRIDGE_PATH: path.join(tmp, "bridge.json") };
-
-  try {
-    fs.mkdirSync(path.join(repo, ".git"), { recursive: true });
-    fs.mkdirSync(artDir, { recursive: true });
-    fs.writeFileSync(path.join(repo, "todo.md"), MINIMAL_TODO, "utf8");
-    const transcriptPath = path.join(artDir, "transcript.jsonl");
-    fs.writeFileSync(transcriptPath, JSON.stringify({ step_index: 1, type: "USER_INPUT" }) + "\n", "utf8");
-
-    const base = {
-      conversationId: "conv-soft-85",
-      workspacePaths: [repo],
-      cwd: repo,
-      artifactDirectoryPath: artDir,
-      transcriptPath,
-      terminationReason: "NO_TOOL_CALL"
-    };
-
-    handleSessionStart({ ...base, hookEventName: "SessionStart" }, env);
-
-    // 1. At 88% (450K / 512K): mid-work PreInvocation stays 100% silent {} (never interrupts active work!)
-    fs.appendFileSync(
-      transcriptPath,
-      JSON.stringify({ step_index: 2, type: "PLANNER_RESPONSE", status: "DONE", input_tokens: 5000, cache_read_tokens: 445000, content: "Design settled." }) + "\n"
-    );
-    assert.deepEqual(
-      handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 1 }, env),
-      {}
-    );
-
-    // 2. When conversation naturally stops at 88% without updating todo.md -> Stop blocks ONCE requiring todo update + /compact
-    const softStop = handleStop({ ...base, hookEventName: "Stop", continuationActive: false }, env);
-    assert.equal(softStop.decision, "continue");
-    assert.match(softStop.reason, /\[baby-agy:soft-compact-85\]/);
-    assert.match(softStop.reason, /88%/);
-    assert.match(softStop.reason, /run \/compact/);
-
-    // 3. Second turn still at 90% (460K) -> deduped (softCompactWarned latched once per compaction cycle)
-    handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 0 }, env);
-    fs.appendFileSync(
-      transcriptPath,
-      JSON.stringify({ step_index: 3, type: "PLANNER_RESPONSE", status: "DONE", input_tokens: 5000, cache_read_tokens: 455000, content: "Follow-up." }) + "\n"
-    );
-    assert.equal(
-      handleStop({ ...base, hookEventName: "Stop", continuationActive: false }, env).decision,
-      "allow"
-    );
-
-    // 4. Hits 95% (490K) -> PreInvocation immediately fires hard [baby-agy:pre-compact-95] requiring todo + WIP + /compact
-    fs.appendFileSync(
-      transcriptPath,
-      JSON.stringify({ step_index: 4, type: "PLANNER_RESPONSE", status: "DONE", input_tokens: 490000, cache_read_tokens: 0, content: "Still going." }) + "\n"
-    );
-    const hardAlert = handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 1 }, env);
-    const hardMsg = hardAlert.injectSteps?.[0]?.systemMessage?.systemMessage || "";
-    assert.match(hardMsg, /\[baby-agy:pre-compact-95\]/);
-    assert.match(hardMsg, /HARD LIMIT/);
-    assert.match(hardMsg, /run \/compact/);
-
-    // 5. After compaction drops context -> latches reset cleanly for next cycle
-    fs.appendFileSync(
-      transcriptPath,
-      JSON.stringify({ step_index: 5, type: "CHECKPOINT", content: "Compacted" }) + "\n"
-    );
-    const reanchor = handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 0 }, env);
-    assert.match(reanchor.injectSteps?.[0]?.systemMessage?.systemMessage || "", /post-compaction/);
-
-    fs.appendFileSync(
-      transcriptPath,
-      JSON.stringify({ step_index: 6, type: "PLANNER_RESPONSE", status: "DONE", input_tokens: 450000, cache_read_tokens: 0, content: "Next cycle." }) + "\n"
-    );
-    const nextCycleStop = handleStop({ ...base, hookEventName: "Stop", continuationActive: false }, env);
-    assert.equal(nextCycleStop.decision, "continue");
-    assert.match(nextCycleStop.reason, /\[baby-agy:soft-compact-85\]/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

@@ -121,14 +121,6 @@ export function createStandaloneServer({ env = process.env } = {}) {
       return;
     }
 
-    if (req.method === "GET" && url.pathname === "/api/relay/preflight") {
-      const data = Object.fromEntries(url.searchParams.entries());
-      Promise.resolve(handlers.relayPreflight(data))
-        .then((out) => sendJson(out))
-        .catch((err) => sendJson({ ok: false, status: 500, error: err.message }, 500));
-      return;
-    }
-
     if (req.method === "GET" && url.pathname === "/api/checkpoints") {
       const data = Object.fromEntries(url.searchParams.entries());
       sendJson(handlers.checkpoints(data));
@@ -155,7 +147,6 @@ export function createStandaloneServer({ env = process.env } = {}) {
 
     const postMap = {
       "/api/toggle": handlers.toggle,
-      "/api/relay/execute": handlers.relayExecute,
       "/api/checkpoint": handlers.checkpointCreate,
       "/api/rewind": handlers.checkpointRewind,
       "/api/ignore": handlers.ignore,
@@ -174,9 +165,7 @@ export function createStandaloneServer({ env = process.env } = {}) {
       req.on("end", () => {
         try {
           const data = body.trim() ? JSON.parse(body) : {};
-          Promise.resolve(postMap[url.pathname](data))
-            .then((out) => sendJson(out))
-            .catch((err) => sendJson({ ok: false, status: 500, error: err.message }, 500));
+          sendJson(postMap[url.pathname](data));
         } catch (err) {
           sendJson({ ok: false, status: 400, error: `Invalid JSON: ${err.message}` }, 400);
         }
@@ -208,8 +197,6 @@ async function start() {
     app.api("/api/state", handlers.state, "GET");
     app.api("/api/doc", handlers.doc, "GET");
     app.api("/api/handoff", handlers.handoff, "GET");
-    app.api("/api/relay/preflight", handlers.relayPreflight, "GET");
-    app.api("/api/relay/execute", handlers.relayExecute, "POST");
     app.api("/api/checkpoints", handlers.checkpoints, "GET");
     app.api("/api/toggle", handlers.toggle, "POST");
     app.api("/api/checkpoint", handlers.checkpointCreate, "POST");
