@@ -111,7 +111,7 @@ Running **Baby AGY** alongside these two mechanism-level plugins covers all thre
 Zero dependencies — runs in ~300 ms on Node.js >= 20:
 
 ```bash
-node --test tests
+node --test
 ```
 
 ---
