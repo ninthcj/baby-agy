@@ -904,7 +904,8 @@
           <span class="dot"></span>
           <span>Project</span>
         </button>
-        <button id="handoff-btn" type="button" class="pill-btn" title="Copy compact handoff pack (todo.md, NEXT, verify cmd, git dirty) for a fresh session" hidden>Handoff</button>
+        <button id="handoff-btn" type="button" class="pill-btn" title="Copy compact handoff pack (todo.md, NEXT, verify cmd, git dirty, retrievable history) for a fresh session" hidden>Handoff</button>
+        <button id="checkpoint-btn" type="button" class="pill-btn" title="Save a zero-pollution Git snapshot (no commit, no stash pollution) for 1-click rewind" hidden>Snapshot</button>
         <button id="pause-btn" type="button" class="pill-btn" title="Pause or resume Baby AGY guards for this repo without restarting" hidden>Pause</button>
         <button id="refresh-btn" type="button" class="pill-btn" title="Refresh now">Refresh</button>
       </div>
@@ -977,6 +978,20 @@
       <div class="section-body">
         <div id="router-content"></div>
         <div id="deny-strip" class="deny-strip" hidden></div>
+      </div>
+    </details>
+
+    <!-- 5. Zero-Pollution Git Checkpoints (Collapsed by default) -->
+    <details id="checkpoint-section" class="section" hidden>
+      <summary>
+        <span class="summary-left">
+          <span class="caret">▶</span>
+          <span>Checkpoints (Git Snapshots)</span>
+        </span>
+        <span id="checkpoint-counter" class="counter-pill">0</span>
+      </summary>
+      <div class="section-body">
+        <div id="checkpoint-list" class="entry-list"></div>
       </div>
     </details>
     </div>
@@ -1090,6 +1105,7 @@
         repoSelect: document.getElementById("repo-select"),
         modeBtn: document.getElementById("mode-btn"),
         handoffBtn: document.getElementById("handoff-btn"),
+        checkpointBtn: document.getElementById("checkpoint-btn"),
         pauseBtn: document.getElementById("pause-btn"),
         refreshBtn: document.getElementById("refresh-btn"),
         gaugeFill: document.getElementById("gauge-fill"),
@@ -1116,6 +1132,9 @@
         routerCounter: document.getElementById("router-counter"),
         routerContent: document.getElementById("router-content"),
         denyStrip: document.getElementById("deny-strip"),
+        checkpointSection: document.getElementById("checkpoint-section"),
+        checkpointCounter: document.getElementById("checkpoint-counter"),
+        checkpointList: document.getElementById("checkpoint-list"),
         drawerBackdrop: document.getElementById("drawer-backdrop"),
         drawerTitle: document.getElementById("drawer-title"),
         drawerBody: document.getElementById("drawer-body"),
@@ -1247,9 +1266,11 @@
           ui.pauseBtn.textContent = data.ignored ? "Resume" : "Pause";
           ui.pauseBtn.classList.toggle("active", Boolean(data.ignored));
           ui.handoffBtn.hidden = !data.hasTodo;
+          ui.checkpointBtn.hidden = !data.hasGit;
         } else {
           ui.pauseBtn.hidden = true;
           ui.handoffBtn.hidden = true;
+          ui.checkpointBtn.hidden = true;
         }
         ui.pauseBanner.hidden = !data.ignored;
 
@@ -1577,6 +1598,77 @@
         renderActiveStage(data);
         renderLedger(data);
         renderRouterAndDeny(data);
+        loadCheckpoints(data.repoRoot, data.hasGit);
+      }
+
+      async function loadCheckpoints(repoRoot, hasGit) {
+        if (!repoRoot || !hasGit) {
+          ui.checkpointSection.hidden = true;
+          return;
+        }
+        try {
+          const res = await apiFetch(`/api/checkpoints?repo=${encodeURIComponent(repoRoot)}`);
+          const data = await res.json();
+          if (!res.ok || !data?.ok || !data.isGit) {
+            ui.checkpointSection.hidden = true;
+            return;
+          }
+          const list = Array.isArray(data.checkpoints) ? data.checkpoints : [];
+          ui.checkpointSection.hidden = list.length === 0;
+          ui.checkpointCounter.textContent = `${list.length}`;
+          ui.checkpointList.replaceChildren();
+          for (const cp of list) {
+            const row = document.createElement("div");
+            row.className = "entry-item";
+            const main = document.createElement("div");
+            main.className = "entry-main";
+            const title = document.createElement("div");
+            title.textContent = cp.label || "Snapshot";
+            const meta = document.createElement("div");
+            meta.className = "entry-meta";
+            const d = new Date(cp.createdAt || Date.now());
+            const pad = (n) => String(n).padStart(2, "0");
+            const stamp = `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            meta.textContent = `${stamp} · ${cp.treeSha.slice(0, 8)} · ${cp.dirtyCount || 0} dirty`;
+            main.appendChild(title);
+            main.appendChild(meta);
+            row.appendChild(main);
+
+            const rwBtn = document.createElement("button");
+            rwBtn.type = "button";
+            rwBtn.className = "copy-btn";
+            rwBtn.textContent = "Rewind";
+            rwBtn.title = "Restore working tree to this snapshot (auto-saves a safety backup first)";
+            rwBtn.addEventListener("click", async () => {
+              rwBtn.disabled = true;
+              rwBtn.textContent = "...";
+              try {
+                const r = await apiFetch("/api/rewind", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ repoRoot, id: cp.id })
+                });
+                const j = await r.json();
+                if (!r.ok || !j?.ok) {
+                  showToast(j?.error || "Rewind failed");
+                } else {
+                  showToast(`Rewound to "${cp.label}" (auto-backup saved)`);
+                  state.lastSig = null;
+                  pollState(true);
+                }
+              } catch (err) {
+                showToast(`Rewind failed: ${err.message}`);
+              } finally {
+                rwBtn.disabled = false;
+                rwBtn.textContent = "Rewind";
+              }
+            });
+            row.appendChild(rwBtn);
+            ui.checkpointList.appendChild(row);
+          }
+        } catch {
+          ui.checkpointSection.hidden = true;
+        }
       }
 
       async function handleToggle(rowEl, repoRoot, item) {
@@ -1761,6 +1853,35 @@
           }
         } catch (err) {
           showToast(`Failed to build handoff pack: ${err.message}`);
+        }
+      });
+
+      ui.checkpointBtn.addEventListener("click", async () => {
+        const repoRoot = state.currentData?.repoRoot;
+        if (!repoRoot) return;
+        const stage = state.currentData?.todo?.activeStageTitle || "";
+        try {
+          const res = await apiFetch("/api/checkpoint", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              repoRoot,
+              label: stage ? `Snapshot · ${stage.slice(0, 36)}` : "Manual snapshot"
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data?.ok) {
+            showToast(data?.error || "Snapshot failed");
+            return;
+          }
+          const orig = ui.checkpointBtn.textContent;
+          ui.checkpointBtn.textContent = "Saved";
+          setTimeout(() => { ui.checkpointBtn.textContent = orig; }, 1200);
+          showToast(`Snapshot saved (${data.checkpoint.treeSha.slice(0, 8)}) — zero Git pollution`);
+          ui.checkpointSection.open = true;
+          loadCheckpoints(repoRoot, true);
+        } catch (err) {
+          showToast(`Snapshot failed: ${err.message}`);
         }
       });
 

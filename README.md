@@ -22,13 +22,18 @@ Google Antigravity ships strong models wrapped in one of the most frustratingly 
 | Capability | Stock AGY 2.0 | `omp` | Baby AGY (AGY Native) |
 | :--- | :--- | :--- | :--- |
 | Idle turn context tax | Bloat / UI noise | 0 | **0 tokens** (`PreInvocation` returns `{}` in `< 2 ms`, KV cache intact) |
-| Survives compaction without amnesia | Drops rules & plans | Structured handoff + state | **<= 6 KB `todo.md` OS page table** + 95% flush alert + post-compaction re-anchor & `<files>` `(RW)/(W)/(R)` fold |
-| Blocks blind edits on unread files | No | `enforceSeenLines` | **`enforceSeenLines` file gate**, auto-cleared on compaction |
+| Survives compaction without amnesia | Drops rules & plans | Structured handoff + swap-to-disk `shake` | **<= 6 KB `todo.md` OS page table** + 95% flush alert + post-compaction re-anchor, `<files>` fold & **retrievable `transcript_full.jsonl` line index** |
+| Blocks blind edits on unread code | No | `enforceSeenLines` | **Line-range `enforceSeenLines`** (tracks merged `[start, end]` intervals across `read_file` & `agy-fast read_slices`), auto-cleared on compaction |
 | Stops catastrophic `git reset --hard` / `rm -rf .` | "Sorry I wiped your drive!" | `gitGuard` | **Quote-aware `gitGuard` fuse** (`run_command`, `run_checks`, `apply_edits(verify)`, `bash -c`) |
+| Redirects raw shell file dumps (`cat`/`head`/`sed -n`) | No | `bashInterceptor` | **`bashInterceptor`** redirects standalone shell reads to `read_file` (preserves pipelines, `tail -f`, `/tmp/`, and default `rg`) |
+| Secret leak guard | No | `secrets` obfuscation | **Write-time credential hard-block** + 1-shot warning on reading `.env`/`.pem`/`.key` |
+| Worktree snapshots & instant rewind | None | Git checkpoints | **Zero-pollution Git `checkpoint` & `rewind`** (temp `GIT_INDEX_FILE` + `git write-tree`, auto-snapshot on stage cutover & Sidecar UI) |
+| Instant post-edit syntax check | No | `lsp.diagnosticsOnEdit` | **Zero-dep millisecond `syntaxOnEdit`** (`.json` / `.js` / `.mjs` / `.cjs` / `.py`, 0 tokens when valid) |
+| Mid-run todo drift prevention | No | `todo.midRunNudges: capped` | **Capped 1-shot mid-run nudge** at Cowan's 4-file working-memory limit (`4` distinct business files without touching `todo.md`) |
 | Blocks premature stop after failing tests | No | `unexpectedStopDetection` | **`unexpectedStopDetection`** (tracks `PostToolUse` errors + O(1) transcript tail verify checks, POSIX probe aware) |
 | Task states | Loose prose | Multi-state | **Four-state checklist** (`[ ]` / `[~]` WIP / `[x]` / `[-]` dropped so dead plans never resurrect) |
 | Context boundary firewall | None | Scoped reads | **`DENY_PATHS` hard block** + `ACTIVE_DOMAINS` lazy doc gate |
-| Session handoff | `sidecar_sdk` hardcodes `--model flash` | `/handoff` | **1-click Copy Handoff Pack** in Sidecar (no model downgrade) |
+| Session handoff | `sidecar_sdk` hardcodes `--model flash` | `/handoff` | **1-click Copy Handoff Pack** in Sidecar (with retrievable transcript index, no model downgrade) |
 | Ceremonial fluff suppression | Spams steps/artifacts/cards | Clean | **< 1 KB `rules/AGENTS.md`** suppresses fluff at the root |
 
 ---
@@ -45,20 +50,25 @@ Instead of heavy vector databases or noisy memory MCP servers that poison prompt
 
 ---
 
-## Deterministic Mechanisms (All 10 Enforced in Code)
+## Deterministic Mechanisms (All 15 Enforced in Code)
 
 1. **Silent Outside Repos**: Dormant unless the workspace is a Git repo or has `todo.md`. Per-repo pause toggle requires no restart and creates zero Git files.
 2. **Bootstrap Gate**: Blocks business code edits in Git repos without `todo.md` (allowing `docs/**` and `todo.md`) until a subagent builds `docs/domains/*.md` and initializes `todo.md`.
 3. **Immutable Zone Physical Lock + 6 KB Cap**: Simulates mutations before execution across `write_file`, `edit_file`, `agy-fast apply_edits`, and shell redirections (`>`, `tee`, `sed -i`, `git checkout todo.md`).
 4. **Declarative Context Firewall**: Hard-blocks `DENY_PATHS` across reads, searches, and shell commands; gates inactive `DOMAIN ROUTER` docs on first read.
-5. **Unread-Before-Edit Gate (`enforceSeenLines`)**: Denies editing existing business files until read (`read_file` / `view_file` / `agy-fast read_slices`), and clears the seen table on every compaction.
+5. **Line-Range Unread-Before-Edit Gate (`enforceSeenLines`)**: Tracks merged inclusive `[start, end]` intervals across `read_file` (respecting AGY's 800-line cap) and `agy-fast read_slices`; blocks editing unread files or unread line ranges (`[baby-agy:unseen-lines]`), and clears the seen table on every compaction.
 6. **Destructive Git/Shell Fuse (`gitGuard`)**: Quote-aware shell tokenizer blocking `git reset --hard`, `git checkout/restore .`, `git clean -f` (allows `-n`), `git push --force/-f` (allows `--force-with-lease`), and `rm -rf` on `.`/`..`/`/`/`repoRoot` (including `sh -c`/`bash -c`), without false positives on `echo`/`rg`.
-7. **95% Pre-Compaction Alert + Post-Compaction Re-Anchor**: Warns once at >= 95% of the 512K window; on compaction (`CHECKPOINT`, `<CONTEXT_SUMMARY>`, step reset, or context cliff), re-injects stripped `todo.md` + pre-digested `NEXT/READ/VERIFY/DENY` + folded `FILES: (RW)/(W)/(R)` and locks business writes until `todo.md` is reconciled.
-8. **Unexpected-Stop & Milestone Closeout Gate**: Blocks premature `Stop` once if business code changed and either the latest verification failed (excluding POSIX `rg`/`grep`/`diff` exit-1 probes) or `todo.md` was left stale; always allows `continuationActive: true`.
-9. **Dual-Surface UX**:
-   - **Desktop App / IDE**: Native Aux Pane Sidecar (`sidecars/agy/`) with 6 KB gauge, interactive four-state checklist, read-only domain doc preview drawer, 1-click **Handoff** copy, weekly work ledger + Markdown/review prompt export, untracked local private notes (opt-in agent injection, OFF by default), and on-demand transcript history viewer.
-   - **CLI (`agy`)**: Transition-only `user_markdown` cards, `cli/statusline.mjs` HUD, and interactive `cli/watch.mjs` split-pane TUI.
-10. **Bilingual `todo.md` Parser**: Native English plugin UI/prompts/docs while remaining backwards-compatible with both English and Chinese `todo.md` headings and router tables.
+7. **Shell File-Read Interceptor (`bashInterceptor`)**: Blocks standalone `cat`/`head`/`nl`/`less`/`more` and pure line-range `sed -n '1,50p'` — redirecting to `read_file` so reads stay fast, bounded, and tracked by `enforceSeenLines` — while preserving pipelines, redirects, `tail` (EOF reads), `sed -n` pattern/substitution filters, `/tmp/`, and default `rg`/`grep`/`find` (opt-in search intercept via `BABY_AGY_INTERCEPT_SEARCH=1`).
+8. **Credential Leak Guard (`secrets`)**: Hard-denies writing high-confidence secrets (PEM private keys with Base64 payload, GitHub/AWS/Anthropic/OpenAI/Google/Slack/Stripe tokens, skipping dummy/example placeholders and header-only doc examples) across `write_file`/`edit_file`/`apply_edits`, and fires a 1-shot warning before reading `.env`/`.pem`/`.key`/`id_rsa`/`.npmrc` (exempting `.env.example`/`.sample`/`.template`).
+9. **95% Pre-Compaction Alert + Retrievable `shake` Post-Compaction Re-Anchor**: Warns once at >= 95% of the 512K window; on compaction (`CHECKPOINT`, `<CONTEXT_SUMMARY>`, step reset, or context cliff), re-injects stripped `todo.md` + pre-digested `NEXT/READ/VERIFY/DENY` + folded `FILES: (RW)/(W)/(R)` + **retrievable `RETRIEVABLE_HISTORY` exact line pointers** (driven by AGY's native `truncated_fields` + verify failures + latest response) into `transcript_full.jsonl` so lost details can be paged back via `read_file` on demand, and locks business writes until `todo.md` is reconciled.
+10. **Capped Mid-Run Todo Nudge**: Fires strictly 1 compact reminder when edits span `4` distinct business files (Cowan's working-memory chunk limit; single-file iteration never triggers it; configurable via `BABY_AGY_MID_RUN_NUDGE_FILES`, `0` to disable), resetting immediately once `todo.md` is updated.
+11. **Zero-Dep Millisecond `syntaxOnEdit`**: Runs instant local syntax checks right after code edits (`JSON.parse` for strict `.json` skipping JSONC configs, `node --check` for `.js`/`.mjs`/`.cjs` skipping legacy `.js` JSX, cross-platform Python AST check for `.py`); collects all failing files per turn without overwrite and injects a 1-shot `[baby-agy:syntax-error]` on the next `PreInvocation` (**0 tokens** when valid).
+12. **Zero-Pollution Git `checkpoint` & `rewind`**: Captures tracked + untracked worktree snapshots using a temporary `GIT_INDEX_FILE` + `git write-tree` (never touches `.git/index`, branch history, or `git stash list`). Rewind restores the exact snapshot (preserving `.gitignored` dirs like `node_modules`) after auto-saving a safety backup. Auto-checkpoints on every stage cutover and exposes 1-click **Snapshot / Rewind** in the Sidecar UI.
+13. **Unexpected-Stop & Milestone Closeout Gate**: Blocks premature `Stop` once if business code changed and either the latest verification failed (excluding POSIX `rg`/`grep`/`diff` exit-1 probes) or `todo.md` was left stale; always allows `continuationActive: true`.
+14. **Dual-Surface UX**:
+    - **Desktop App / IDE**: Native Aux Pane Sidecar (`sidecars/agy/`) with 6 KB gauge, interactive four-state checklist, read-only domain doc preview drawer, 1-click **Snapshot / Rewind** Git checkpoints, 1-click **Handoff** copy (with retrievable transcript index), weekly work ledger + Markdown/review prompt export, untracked local private notes (opt-in agent injection, OFF by default), and on-demand transcript history viewer.
+    - **CLI (`agy`)**: Transition-only `user_markdown` cards, `cli/statusline.mjs` HUD, and interactive `cli/watch.mjs` split-pane TUI.
+15. **Bilingual `todo.md` Parser**: Native English plugin UI/prompts/docs while remaining backwards-compatible with both English and Chinese `todo.md` headings and router tables.
 
 ---
 
@@ -91,6 +101,9 @@ node ~/.gemini/config/plugins/baby-agy/cli/statusline.mjs
 | `BABY_AGY_BYPASS=1` | unset | Emergency escape hatch for all PreToolUse / Stop guards (`AGY_TODO_BYPASS=1` also works) |
 | `BABY_AGY_CONTEXT_WINDOW_TOKENS` | `512000` | Context window size for the 95% pre-compaction flush alert |
 | `BABY_AGY_FLUSH_RATIO` | `0.95` | Threshold ratio for the 1-shot pre-compaction alert |
+| `BABY_AGY_MID_RUN_NUDGE_FILES` | `4` (Cowan limit) | Distinct business files edited without updating `todo.md` before firing the 1-shot nudge (`0` disables) |
+| `BABY_AGY_BASH_INTERCEPTOR` | `1` (enabled) | Set `0` to disable redirecting standalone `cat`/`head`/`nl`/`sed -n '<range>p'` to `read_file` |
+| `BABY_AGY_INTERCEPT_SEARCH` | `0` (disabled) | Set `1` to also intercept standalone `rg`/`grep`/`find` (recommended if `agy-fast` is installed) |
 | `BABY_AGY_SURFACE` | auto | Force surface detection (`app` \| `ide` \| `cli`) |
 
 ---

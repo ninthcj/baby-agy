@@ -121,6 +121,12 @@ export function createStandaloneServer({ env = process.env } = {}) {
       return;
     }
 
+    if (req.method === "GET" && url.pathname === "/api/checkpoints") {
+      const data = Object.fromEntries(url.searchParams.entries());
+      sendJson(handlers.checkpoints(data));
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/api/ledger") {
       const data = Object.fromEntries(url.searchParams.entries());
       sendJson(handlers.ledger(data));
@@ -141,6 +147,8 @@ export function createStandaloneServer({ env = process.env } = {}) {
 
     const postMap = {
       "/api/toggle": handlers.toggle,
+      "/api/checkpoint": handlers.checkpointCreate,
+      "/api/rewind": handlers.checkpointRewind,
       "/api/ignore": handlers.ignore,
       "/api/ledger/note": handlers.ledgerNote,
       "/api/prefs": handlers.prefs,
@@ -189,7 +197,10 @@ async function start() {
     app.api("/api/state", handlers.state, "GET");
     app.api("/api/doc", handlers.doc, "GET");
     app.api("/api/handoff", handlers.handoff, "GET");
+    app.api("/api/checkpoints", handlers.checkpoints, "GET");
     app.api("/api/toggle", handlers.toggle, "POST");
+    app.api("/api/checkpoint", handlers.checkpointCreate, "POST");
+    app.api("/api/rewind", handlers.checkpointRewind, "POST");
     app.api("/api/ignore", handlers.ignore, "POST");
     app.api("/api/ledger", handlers.ledger, "GET");
     app.api("/api/ledger/note", handlers.ledgerNote, "POST");
