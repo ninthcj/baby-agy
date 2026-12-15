@@ -1,0 +1,18 @@
+{
+  "command": "node",
+  "args": ["server.mjs"],
+  "restart_policy": "always",
+  "display_name": "Baby AGY",
+  "description": "Live omp-style Todo page table, weekly work ledger, on-demand transcript history viewer, and opt-in agent context injection.",
+  "has_web_ui": true,
+  "ui_config": {
+    "display_name": "Baby AGY",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "Baby AGY"
+      }
+    ]
+  }
+}

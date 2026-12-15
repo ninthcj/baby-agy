@@ -1,0 +1,2253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baby AGY</title>
+  <script src="/preload.js"></script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: var(--color-background-primary, var(--background, #141417));
+      --fg: var(--color-text-primary, var(--foreground, #eceef2));
+      --ba-muted: color-mix(in srgb, var(--fg) 68%, var(--bg));
+      --ba-border: color-mix(in srgb, var(--fg) 15%, var(--bg));
+      --surface: color-mix(in srgb, var(--fg) 3%, var(--bg));
+      --surface-2: color-mix(in srgb, var(--fg) 7%, var(--bg));
+      --ba-accent: #60a5fa;
+      --ba-accent-soft: color-mix(in srgb, var(--ba-accent) 14%, transparent);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.14);
+      --green-fg: #4ade80;
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --amber-fg: #fbbf24;
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.15);
+      --red-fg: #f87171;
+      --radius: 8px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root:not([data-theme="dark"]) {
+        --bg: var(--color-background-primary, var(--background, #ffffff));
+        --fg: var(--color-text-primary, var(--foreground, #18181b));
+        --ba-accent: #2563eb;
+        --green-fg: #15803d;
+        --amber-fg: #b45309;
+        --red-fg: #dc2626;
+      }
+    }
+
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: var(--color-background-primary, var(--background, #ffffff));
+      --fg: var(--color-text-primary, var(--foreground, #18181b));
+      --ba-accent: #2563eb;
+      --green-fg: #15803d;
+      --amber-fg: #b45309;
+      --red-fg: #dc2626;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: var(--color-background-primary, var(--background, #141417));
+      --fg: var(--color-text-primary, var(--foreground, #eceef2));
+      --ba-accent: #60a5fa;
+      --green-fg: #4ade80;
+      --amber-fg: #fbbf24;
+      --red-fg: #f87171;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      background: var(--bg);
+      color: var(--fg);
+      font: 12px/1.45 var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      padding: 8px 10px 18px;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    @media (min-width: 720px) {
+      body {
+        padding: 16px 24px 28px;
+      }
+      .app {
+        max-width: 960px;
+        margin: 0 auto;
+        gap: 10px;
+      }
+    }
+
+    /* Top Compact Status Bar */
+    .topbar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 7px 9px;
+      border: 1px solid var(--ba-border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    .topbar-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .repo-select {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: 5px;
+      border: 1px solid var(--ba-border);
+      background: var(--bg);
+      color: var(--fg);
+      font: 600 11.5px var(--sans);
+      cursor: pointer;
+      outline: none;
+    }
+
+    .repo-select:focus {
+      border-color: var(--ba-accent);
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 5px;
+      border: 1px solid var(--ba-border);
+      background: var(--surface-2);
+      color: var(--ba-muted);
+      font: 500 11px var(--sans);
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+
+    .pill-btn:hover {
+      color: var(--fg);
+      border-color: color-mix(in srgb, var(--fg) 22%, transparent);
+    }
+
+    .pill-btn.active {
+      background: var(--ba-accent-soft);
+      border-color: color-mix(in srgb, var(--ba-accent) 45%, transparent);
+      color: var(--ba-accent);
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    .meta-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .gauge-wrap {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .gauge-track {
+      flex: 1 1 auto;
+      height: 5px;
+      border-radius: 99px;
+      background: var(--surface-2);
+      overflow: hidden;
+      min-width: 48px;
+    }
+
+    .gauge-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: var(--green);
+      transition: width 0.25s ease, background-color 0.25s ease;
+    }
+
+    .gauge-fill.warn { background: var(--amber); }
+    .gauge-fill.danger { background: var(--red); }
+
+    .gauge-text {
+      font: 500 10.5px var(--mono);
+      color: var(--ba-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .gauge-text.warn { color: var(--amber-fg); }
+    .gauge-text.danger { color: var(--red-fg); font-weight: 700; }
+
+    .status-badge {
+      padding: 1px 6px;
+      border-radius: 99px;
+      font: 600 10px var(--sans);
+      white-space: nowrap;
+      flex-shrink: 0;
+      border: 1px solid var(--ba-border);
+      background: var(--surface-2);
+      color: var(--ba-muted);
+    }
+
+    .status-badge.ok {
+      background: var(--green-soft);
+      border-color: color-mix(in srgb, var(--green) 35%, transparent);
+      color: var(--green-fg);
+    }
+
+    .status-badge.warn {
+      background: var(--amber-soft);
+      border-color: color-mix(in srgb, var(--amber) 40%, transparent);
+      color: var(--amber-fg);
+    }
+
+    /* Toast */
+    .toast {
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      border: 1px solid color-mix(in srgb, var(--red) 35%, transparent);
+      background: var(--red-soft);
+      color: var(--red-fg);
+      word-break: break-word;
+    }
+
+    .pause-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: var(--radius);
+      border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent);
+      background: var(--amber-soft);
+      color: var(--amber-fg);
+      font-size: 11.5px;
+    }
+
+    /* Section Cards */
+    .card {
+      border: 1px solid var(--ba-border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--ba-border);
+      background: color-mix(in srgb, var(--fg) 2%, transparent);
+    }
+
+    .stage-title {
+      font: 700 12px/1.35 var(--sans);
+      color: var(--fg);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .counter-pill {
+      font: 700 10.5px var(--mono);
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: var(--surface-2);
+      color: var(--fg);
+      border: 1px solid var(--ba-border);
+      flex-shrink: 0;
+    }
+
+    .counter-pill.done {
+      background: var(--green-soft);
+      color: var(--green-fg);
+      border-color: color-mix(in srgb, var(--green) 35%, transparent);
+    }
+
+    .progress-slim {
+      height: 3px;
+      width: 100%;
+      background: var(--surface-2);
+    }
+
+    .progress-slim-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--ba-accent);
+      transition: width 0.25s ease;
+    }
+
+    .progress-slim-fill.done {
+      background: var(--green);
+    }
+
+    .subbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 9px;
+      border-bottom: 1px solid var(--ba-border);
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      font: 600 10.5px var(--mono);
+      background: var(--green-soft);
+      color: var(--green-fg);
+      border: 1px solid color-mix(in srgb, var(--green) 30%, transparent);
+    }
+
+    .verify-box {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      max-width: 100%;
+      min-width: 0;
+      padding: 1px 5px;
+      border-radius: 5px;
+      border: 1px solid var(--ba-border);
+      background: var(--bg);
+    }
+
+    .verify-code {
+      font: 500 10.5px var(--mono);
+      color: var(--ba-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 185px;
+    }
+
+    .copy-btn {
+      border: none;
+      background: transparent;
+      color: var(--ba-accent);
+      font: 600 10px var(--sans);
+      cursor: pointer;
+      padding: 1px 3px;
+      flex-shrink: 0;
+    }
+
+    .copy-btn:hover { text-decoration: underline; }
+
+    /* omp-style Checklist */
+    .checklist {
+      display: flex;
+      flex-direction: column;
+      padding: 4px 0;
+    }
+
+    .group-label {
+      padding: 5px 10px 2px;
+      font: 600 10.5px var(--sans);
+      color: var(--ba-muted);
+      letter-spacing: 0.01em;
+    }
+
+    .todo-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      padding: 5px 9px;
+      cursor: pointer;
+      border-left: 2px solid transparent;
+      transition: background 0.1s ease;
+    }
+
+    .todo-item:hover {
+      background: var(--surface-2);
+    }
+
+    .todo-item.is-next {
+      background: var(--ba-accent-soft);
+      border-left-color: var(--ba-accent);
+    }
+
+    .todo-item.is-wip {
+      background: var(--amber-soft);
+      border-left-color: var(--amber);
+    }
+
+    .todo-item.is-wip .check-box {
+      border-color: var(--amber);
+      color: var(--amber-fg);
+      background: var(--amber-soft);
+    }
+
+    .todo-item.is-dropped .check-box {
+      border-color: var(--ba-muted);
+      color: var(--ba-muted);
+      background: var(--surface-2);
+    }
+
+    .todo-item.is-dropped .todo-body {
+      text-decoration: line-through;
+      color: var(--ba-muted);
+      opacity: 0.78;
+    }
+
+    .todo-item.is-done {
+      opacity: 1;
+    }
+
+    .todo-item.is-busy {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .check-box {
+      width: 14px;
+      height: 14px;
+      margin-top: 2px;
+      border-radius: 3.5px;
+      border: 1.5px solid color-mix(in srgb, var(--fg) 35%, transparent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font: 700 10px var(--sans);
+      flex-shrink: 0;
+      color: transparent;
+      background: transparent;
+    }
+
+    .todo-item.is-next .check-box {
+      border-color: var(--ba-accent);
+    }
+
+    .todo-item.is-done .check-box {
+      background: var(--green);
+      border-color: var(--green);
+      color: #fff;
+    }
+
+    .todo-body {
+      flex: 1 1 auto;
+      min-width: 0;
+      word-break: break-word;
+      font-size: 11.8px;
+      line-height: 1.42;
+    }
+
+    .todo-item.is-done .todo-body {
+      text-decoration: line-through;
+      color: var(--ba-muted);
+    }
+
+    .next-tag {
+      display: inline-block;
+      margin-right: 5px;
+      padding: 0 5px;
+      border-radius: 4px;
+      font: 700 9.5px var(--mono);
+      background: var(--ba-accent);
+      color: #fff;
+      vertical-align: 1px;
+    }
+
+    .wip-tag {
+      display: inline-block;
+      margin-right: 5px;
+      padding: 0 5px;
+      border-radius: 4px;
+      font: 700 9.5px var(--mono);
+      background: var(--amber);
+      color: #111;
+      vertical-align: 1px;
+    }
+
+    .drop-tag {
+      display: inline-block;
+      margin-right: 5px;
+      padding: 0 5px;
+      border-radius: 4px;
+      font: 700 9.5px var(--mono);
+      background: var(--surface-2);
+      border: 1px solid var(--ba-border);
+      color: var(--ba-muted);
+      vertical-align: 1px;
+    }
+
+    .inline-code {
+      font: 500 10.8px var(--mono);
+      padding: 0 4px;
+      border-radius: 3px;
+      color: color-mix(in srgb, var(--fg) 84%, var(--bg));
+      background: var(--surface-2);
+      border: 1px solid var(--ba-border);
+    }
+
+    .todo-item.is-done .inline-code,
+    .ledger-row.done .inline-code {
+      color: var(--ba-muted);
+    }
+
+    /* Collapsible Sections */
+    details.section {
+      border: 1px solid var(--ba-border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    details.section > summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 9px;
+      cursor: pointer;
+      user-select: none;
+      font: 600 11.5px var(--sans);
+      color: var(--fg);
+      background: color-mix(in srgb, var(--fg) 2%, transparent);
+    }
+
+    details.section > summary::-webkit-details-marker { display: none; }
+
+    .summary-left {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .caret {
+      font-size: 9px;
+      color: var(--ba-muted);
+      transition: transform 0.15s ease;
+    }
+
+    details.section[open] > summary .caret {
+      transform: rotate(90deg);
+    }
+
+    .section-body {
+      border-top: 1px solid var(--ba-border);
+      padding: 6px 9px;
+    }
+
+    /* Frozen Ledger */
+    .ledger-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ledger-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 11.3px;
+      line-height: 1.4;
+      color: var(--fg);
+    }
+
+    .ledger-row.done {
+      color: var(--ba-muted);
+    }
+
+    .ledger-mark {
+      font: 700 11px var(--mono);
+      width: 14px;
+      text-align: center;
+      flex-shrink: 0;
+      color: var(--ba-muted);
+    }
+
+    .ledger-row.done .ledger-mark {
+      color: var(--green-fg);
+    }
+
+    /* Domain Router Table */
+    .router-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+
+    .router-table th {
+      text-align: left;
+      font: 600 10px var(--sans);
+      color: var(--ba-muted);
+      padding: 3px 4px 5px;
+      border-bottom: 1px solid var(--ba-border);
+    }
+
+    .router-table td {
+      padding: 5px 4px;
+      border-bottom: 1px solid color-mix(in srgb, var(--ba-border) 60%, transparent);
+      vertical-align: top;
+      word-break: break-word;
+    }
+
+    .router-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .domain-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font: 600 11px var(--mono);
+      white-space: nowrap;
+    }
+
+    .domain-active-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      flex-shrink: 0;
+    }
+
+    .doc-link-btn {
+      border: none;
+      background: transparent;
+      padding: 0;
+      color: var(--ba-accent);
+      font: 500 10.8px var(--mono);
+      text-align: left;
+      cursor: pointer;
+      word-break: break-all;
+    }
+
+    .doc-link-btn:hover {
+      text-decoration: underline;
+    }
+
+    .doc-missing {
+      color: var(--ba-muted);
+      font: 500 10.5px var(--mono);
+    }
+
+    /* Deny Paths Strip */
+    .deny-strip {
+      margin-top: 7px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--ba-border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .deny-label {
+      font: 600 10.5px var(--sans);
+      color: var(--red-fg);
+      margin-right: 2px;
+    }
+
+    .deny-pill {
+      padding: 1px 5px;
+      border-radius: 4px;
+      font: 600 10.5px var(--mono);
+      background: var(--red-soft);
+      color: var(--red-fg);
+      border: 1px solid color-mix(in srgb, var(--red) 30%, transparent);
+    }
+
+    /* Empty State */
+    .empty-card {
+      padding: 18px 12px;
+      border: 1px dashed var(--ba-border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .empty-title {
+      font: 700 12.5px var(--sans);
+      color: var(--fg);
+    }
+
+    .empty-desc {
+      font-size: 11.5px;
+      color: var(--ba-muted);
+      max-width: 300px;
+    }
+
+    /* Read-only Domain Doc Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.52);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 8px;
+      z-index: 50;
+    }
+
+    .drawer {
+      width: 100%;
+      max-height: 84vh;
+      display: flex;
+      flex-direction: column;
+      border-radius: 10px;
+      border: 1px solid var(--ba-border);
+      background: var(--bg);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--ba-border);
+      background: var(--surface);
+    }
+
+    .drawer-title {
+      font: 600 11.5px var(--mono);
+      color: var(--fg);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .drawer-body {
+      padding: 10px;
+      overflow: auto;
+      font: 11.5px/1.55 var(--mono);
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--fg);
+    }
+
+    /* Baby AGY 3-Tab Switcher + Ledger & History Views */
+    .tabbar {
+      display: flex;
+      gap: 4px;
+      padding: 3px;
+      border: 1px solid var(--ba-border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    .tab-btn {
+      flex: 1 1 0;
+      height: 24px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--ba-muted);
+      font: 600 11px var(--sans);
+      cursor: pointer;
+    }
+    .tab-btn:hover { color: var(--fg); }
+    .tab-btn.active {
+      background: var(--ba-accent-soft);
+      border-color: color-mix(in srgb, var(--ba-accent) 40%, transparent);
+      color: var(--ba-accent);
+    }
+    .panel-pane { display: flex; flex-direction: column; gap: 8px; }
+    .switch-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 9px;
+      border: 1px solid var(--ba-border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    .switch-label { font: 600 11px var(--sans); color: var(--ba-muted); margin-right: auto; }
+    .note-input-row { display: flex; gap: 6px; }
+    .text-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 5px;
+      border: 1px solid var(--ba-border);
+      background: var(--bg);
+      color: var(--fg);
+      font: 11.5px var(--sans);
+      outline: none;
+    }
+    .text-input:focus, .note-textarea:focus { border-color: var(--ba-accent); }
+    .note-textarea {
+      width: 100%;
+      min-height: 76px;
+      padding: 7px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--ba-border);
+      background: var(--bg);
+      color: var(--fg);
+      font: 11.3px/1.45 var(--mono);
+      resize: vertical;
+      outline: none;
+    }
+    .entry-list { display: flex; flex-direction: column; gap: 5px; }
+    .entry-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 6px 8px;
+      border: 1px solid var(--ba-border);
+      border-radius: 6px;
+      background: var(--surface);
+      font-size: 11.4px;
+    }
+    .entry-tag {
+      padding: 1px 5px;
+      border-radius: 4px;
+      font: 600 9.8px var(--mono);
+      background: var(--surface-2);
+      color: var(--ba-muted);
+      flex-shrink: 0;
+    }
+    .entry-tag.milestone { background: var(--green-soft); color: var(--green-fg); }
+    .entry-tag.stage { background: var(--ba-accent-soft); color: var(--ba-accent); }
+    .entry-tag.compaction { background: var(--amber-soft); color: var(--amber-fg); }
+    .entry-main { flex: 1 1 auto; min-width: 0; word-break: break-word; }
+    .entry-meta { font: 10px var(--mono); color: var(--ba-muted); margin-top: 2px; }
+    .del-btn {
+      border: none;
+      background: transparent;
+      color: var(--ba-muted);
+      cursor: pointer;
+      font: 600 11px var(--sans);
+      padding: 0 3px;
+    }
+    .del-btn:hover { color: var(--red-fg); }
+    .hist-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 6px 8px;
+      border: 1px solid var(--ba-border);
+      border-radius: 6px;
+      background: var(--surface);
+      cursor: pointer;
+      text-align: left;
+      color: var(--fg);
+      width: 100%;
+    }
+    .hist-item:hover { border-color: color-mix(in srgb, var(--ba-accent) 45%, transparent); }
+    .hist-title { font: 600 11.5px var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hist-meta { font: 10px var(--mono); color: var(--ba-muted); }
+    .turn-card {
+      padding: 6px 8px;
+      border: 1px solid var(--ba-border);
+      border-radius: 6px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .turn-u { font: 600 11.3px/1.4 var(--sans); color: var(--ba-accent); word-break: break-word; }
+    .turn-a { font: 11.2px/1.45 var(--sans); color: var(--fg); word-break: break-word; white-space: pre-wrap; }
+    .turn-meta { font: 10px var(--mono); color: var(--ba-muted); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 1. Compact Top Status Bar -->
+    <header class="topbar">
+      <div class="topbar-row">
+        <select id="repo-select" class="repo-select" title="Switch active repository"></select>
+        <button id="mode-btn" type="button" class="pill-btn active" title="Project: pin to current window repo & history; Global: view all repos">
+          <span class="dot"></span>
+          <span>Project</span>
+        </button>
+        <button id="handoff-btn" type="button" class="pill-btn" title="Copy compact handoff pack (todo.md, NEXT, verify cmd, git dirty) for a fresh session" hidden>Handoff</button>
+        <button id="pause-btn" type="button" class="pill-btn" title="Pause or resume Baby AGY guards for this repo without restarting" hidden>Pause</button>
+        <button id="refresh-btn" type="button" class="pill-btn" title="Refresh now">Refresh</button>
+      </div>
+      <div class="meta-row">
+        <div class="gauge-wrap" title="todo.md hard size limit: 6.0 KB">
+          <div class="gauge-track"><div id="gauge-fill" class="gauge-fill"></div></div>
+          <span id="gauge-text" class="gauge-text">-- / 6.0 KB</span>
+        </div>
+        <span id="surface-badge" class="status-badge" hidden></span>
+        <span id="status-badge" class="status-badge" hidden></span>
+      </div>
+    </header>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <nav class="tabbar" role="tablist">
+      <button id="tab-todo" type="button" class="tab-btn active" role="tab">Todo Table</button>
+      <button id="tab-ledger" type="button" class="tab-btn" role="tab">Ledger / Weekly</button>
+      <button id="tab-history" type="button" class="tab-btn" role="tab">History</button>
+    </nav>
+
+    <div id="pane-todo" class="panel-pane">
+
+    <div id="pause-banner" class="pause-banner" hidden>
+      <span>⏸ Baby AGY paused for this repo (zero guards, zero injection, zero git files)</span>
+      <button id="resume-btn" type="button" class="pill-btn active">Resume</button>
+    </div>
+
+    <!-- 5. Empty State (no todo.md) -->
+    <section id="empty-view" class="empty-card" hidden>
+      <div id="empty-title" class="empty-title">todo.md not initialized</div>
+      <div id="empty-desc" class="empty-desc"></div>
+      <button id="empty-ignore-btn" type="button" class="pill-btn" hidden>Pause for this repo (no restart)</button>
+    </section>
+
+    <!-- 2. Main View: OVERWRITE ZONE (Active Stage, omp-style) -->
+    <section id="active-card" class="card" hidden>
+      <div class="card-head">
+        <div id="stage-title" class="stage-title">Active Stage</div>
+        <span id="stage-counter" class="counter-pill">0 / 0</span>
+      </div>
+      <div class="progress-slim"><div id="stage-progress-fill" class="progress-slim-fill"></div></div>
+      <div id="stage-subbar" class="subbar" hidden></div>
+      <div id="checklist" class="checklist"></div>
+    </section>
+
+    <!-- 3. Frozen Ledger (Read-only, collapsible) -->
+    <details id="ledger-section" class="section" open hidden>
+      <summary>
+        <span class="summary-left">
+          <span class="caret">▶</span>
+          <span>Frozen Ledger (Read-only)</span>
+        </span>
+        <span id="ledger-counter" class="counter-pill">0 / 0</span>
+      </summary>
+      <div class="section-body">
+        <div id="ledger-list" class="ledger-list"></div>
+      </div>
+    </details>
+
+    <!-- 4. Domain Router & Deny Paths (Collapsed by default) -->
+    <details id="router-section" class="section" hidden>
+      <summary>
+        <span class="summary-left">
+          <span class="caret">▶</span>
+          <span>Domain Router &amp; Deny Paths</span>
+        </span>
+        <span id="router-counter" class="counter-pill">0</span>
+      </summary>
+      <div class="section-body">
+        <div id="router-content"></div>
+        <div id="deny-strip" class="deny-strip" hidden></div>
+      </div>
+    </details>
+    </div>
+
+    <!-- Ledger & Weekly Review Pane -->
+    <div id="pane-ledger" class="panel-pane" hidden>
+      <div class="switch-row">
+        <span class="switch-label">Opt-in AGY injection (OFF by default, zero bloat)</span>
+        <button id="pref-ledger-btn" type="button" class="pill-btn" title="When ON, include recent ledger items on SessionStart / post-compaction">Ledger: OFF</button>
+        <button id="pref-note-btn" type="button" class="pill-btn" title="When ON, include local private note on SessionStart / post-compaction">Notes: OFF</button>
+      </div>
+
+      <div class="topbar">
+        <div class="topbar-row">
+          <select id="week-select" class="repo-select" title="Select ISO week"></select>
+          <button id="ledger-scope-btn" type="button" class="pill-btn active" title="Toggle current repo vs all repos">This Repo</button>
+          <button id="include-sessions-btn" type="button" class="pill-btn active" title="Include weekly session digests (research & debugging) in exports">Sessions: ON</button>
+        </div>
+        <div class="topbar-row">
+          <button id="copy-md-btn" type="button" class="pill-btn" style="flex:1;justify-content:center;">Copy Weekly Markdown</button>
+          <button id="copy-prompt-btn" type="button" class="pill-btn active" style="flex:1;justify-content:center;">Copy Review Prompt</button>
+        </div>
+        <div class="note-input-row">
+          <input id="quick-note-input" class="text-input" type="text" placeholder="Add a quick note, decision, or pitfall (Enter to save)..." />
+          <button id="quick-note-add" type="button" class="pill-btn active">Add</button>
+        </div>
+      </div>
+
+      <details id="private-note-section" class="section">
+        <summary>
+          <span class="summary-left">
+            <span class="caret">▶</span>
+            <span>Local Private Note (Untracked)</span>
+          </span>
+          <span id="private-note-bytes" class="counter-pill">0 / 1024 B</span>
+        </summary>
+        <div class="section-body" style="display:flex;flex-direction:column;gap:6px;">
+          <textarea id="private-note-area" class="note-textarea" placeholder="Machine-local env notes, debug tips, or private reminders (never committed to Git)..."></textarea>
+          <div style="display:flex;justify-content:flex-end;">
+            <button id="private-note-save" type="button" class="pill-btn active">Save Note</button>
+          </div>
+        </div>
+      </details>
+
+      <div id="ledger-entries" class="entry-list"></div>
+    </div>
+
+    <!-- On-demand Context History Pane -->
+    <div id="pane-history" class="panel-pane" hidden>
+      <div class="topbar">
+        <div class="topbar-row">
+          <span id="history-header" style="flex:1;font:600 11.5px var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Recent Sessions (On-demand Read-only)</span>
+          <button id="history-scope-btn" type="button" class="pill-btn" title="Toggle current repo vs all sessions">All Sessions</button>
+          <button id="history-back-btn" type="button" class="pill-btn" hidden>Back</button>
+          <button id="history-reload-btn" type="button" class="pill-btn">Refresh</button>
+        </div>
+        <div id="history-search-row" class="note-input-row">
+          <input id="history-search-input" class="text-input" type="text" placeholder="Search title, repo, edited files, or prompt keywords..." />
+        </div>
+      </div>
+      <div id="history-list" class="entry-list"></div>
+      <div id="history-detail" class="entry-list" hidden></div>
+    </div>
+  </div>
+
+  <!-- Read-Only Domain Doc Preview Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden>
+    <div class="drawer" role="dialog" aria-modal="true">
+      <div class="drawer-head">
+        <div id="drawer-title" class="drawer-title">docs/domains/</div>
+        <button id="drawer-close" type="button" class="pill-btn">Close</button>
+      </div>
+      <pre id="drawer-body" class="drawer-body"></pre>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const POLL_MS = 1500;
+      const apiFetch = (url, opts) => {
+        if (window.sidecar && typeof window.sidecar.fetch === "function") {
+          return window.sidecar.fetch(url, opts);
+        }
+        return fetch(url, opts);
+      };
+
+      async function writeClipboard(str) {
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            await navigator.clipboard.writeText(str);
+            return true;
+          }
+        } catch {}
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = str;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          return Boolean(ok);
+        } catch {
+          return false;
+        }
+      }
+
+      const ui = {
+        repoSelect: document.getElementById("repo-select"),
+        modeBtn: document.getElementById("mode-btn"),
+        handoffBtn: document.getElementById("handoff-btn"),
+        pauseBtn: document.getElementById("pause-btn"),
+        refreshBtn: document.getElementById("refresh-btn"),
+        gaugeFill: document.getElementById("gauge-fill"),
+        gaugeText: document.getElementById("gauge-text"),
+        surfaceBadge: document.getElementById("surface-badge"),
+        statusBadge: document.getElementById("status-badge"),
+        toast: document.getElementById("toast"),
+        pauseBanner: document.getElementById("pause-banner"),
+        resumeBtn: document.getElementById("resume-btn"),
+        emptyView: document.getElementById("empty-view"),
+        emptyTitle: document.getElementById("empty-title"),
+        emptyDesc: document.getElementById("empty-desc"),
+        emptyIgnoreBtn: document.getElementById("empty-ignore-btn"),
+        activeCard: document.getElementById("active-card"),
+        stageTitle: document.getElementById("stage-title"),
+        stageCounter: document.getElementById("stage-counter"),
+        stageProgressFill: document.getElementById("stage-progress-fill"),
+        stageSubbar: document.getElementById("stage-subbar"),
+        checklist: document.getElementById("checklist"),
+        ledgerSection: document.getElementById("ledger-section"),
+        ledgerCounter: document.getElementById("ledger-counter"),
+        ledgerList: document.getElementById("ledger-list"),
+        routerSection: document.getElementById("router-section"),
+        routerCounter: document.getElementById("router-counter"),
+        routerContent: document.getElementById("router-content"),
+        denyStrip: document.getElementById("deny-strip"),
+        drawerBackdrop: document.getElementById("drawer-backdrop"),
+        drawerTitle: document.getElementById("drawer-title"),
+        drawerBody: document.getElementById("drawer-body"),
+        drawerClose: document.getElementById("drawer-close")
+      };
+
+      const state = {
+        viewMode: "project", // "project" | "global"
+        manualRepo: null,
+        hostUris: [],
+        hasHostWorkspacePush: false,
+        lastSig: null,
+        lastRepoRoot: null,
+        currentData: null,
+        toastTimer: null,
+        inFlight: false
+      };
+
+      function parseOpaqueRgb(str) {
+        const m = String(str || "").match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+        if (!m) return null;
+        const alpha = m[4] === undefined ? 1 : Number(m[4]);
+        if (alpha < 0.1) return null;
+        return [Number(m[1]), Number(m[2]), Number(m[3])];
+      }
+
+      function syncThemeFromComputedBg() {
+        try {
+          const rgb =
+            parseOpaqueRgb(getComputedStyle(document.body).backgroundColor) ||
+            parseOpaqueRgb(getComputedStyle(document.documentElement).backgroundColor);
+          if (!rgb) return;
+          const lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+          const next = lum > 150 ? "light" : "dark";
+          if (document.documentElement.dataset.theme !== next) {
+            document.documentElement.dataset.theme = next;
+            document.documentElement.style.colorScheme = next;
+          }
+        } catch {}
+      }
+      syncThemeFromComputedBg();
+      window.addEventListener("message", (event) => {
+        if (event.data && event.data.type === "theme-change") {
+          setTimeout(syncThemeFromComputedBg, 0);
+        }
+      });
+
+      function showToast(msg) {
+        if (!msg) {
+          ui.toast.hidden = true;
+          return;
+        }
+        ui.toast.textContent = msg;
+        ui.toast.hidden = false;
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => {
+          ui.toast.hidden = true;
+        }, 4500);
+      }
+
+      /**
+       * Safe inline renderer for `code` and **bold** using ONLY DOM text nodes.
+       */
+      function appendFormattedText(container, text) {
+        const str = String(text || "");
+        const tokenRe = /(`[^`]+`|\*\*[^*]+\*\*)/g;
+        let lastIndex = 0;
+        let match;
+        while ((match = tokenRe.exec(str)) !== null) {
+          if (match.index > lastIndex) {
+            container.appendChild(document.createTextNode(str.slice(lastIndex, match.index)));
+          }
+          const tok = match[0];
+          if (tok.startsWith("`") && tok.endsWith("`")) {
+            const code = document.createElement("code");
+            code.className = "inline-code";
+            code.textContent = tok.slice(1, -1);
+            container.appendChild(code);
+          } else if (tok.startsWith("**") && tok.endsWith("**")) {
+            const strong = document.createElement("strong");
+            strong.textContent = tok.slice(2, -2);
+            container.appendChild(strong);
+          }
+          lastIndex = match.index + tok.length;
+        }
+        if (lastIndex < str.length) {
+          container.appendChild(document.createTextNode(str.slice(lastIndex)));
+        }
+      }
+
+      function renderTopbar(data) {
+        // Repo dropdown
+        const repos = Array.isArray(data.repos) ? data.repos : [];
+        ui.repoSelect.replaceChildren();
+        if (repos.length === 0) {
+          const opt = document.createElement("option");
+          opt.value = "";
+          opt.textContent = data.repoName || "No active Git repo detected";
+          ui.repoSelect.appendChild(opt);
+        } else {
+          if (!data.repoRoot) {
+            const placeholder = document.createElement("option");
+            placeholder.value = "";
+            placeholder.selected = true;
+            placeholder.textContent = "No repo bound to window (select manually)";
+            ui.repoSelect.appendChild(placeholder);
+          }
+          for (const r of repos) {
+            const opt = document.createElement("option");
+            opt.value = r.repoRoot;
+            opt.textContent = r.hasTodo ? r.name : `${r.name} (no todo.md)`;
+            if (r.repoRoot === data.repoRoot) {
+              opt.selected = true;
+            }
+            ui.repoSelect.appendChild(opt);
+          }
+        }
+
+        const isProject = state.viewMode === "project";
+        ui.modeBtn.classList.toggle("active", isProject);
+        const modeLabel = ui.modeBtn.querySelector("span:last-child");
+        if (modeLabel) modeLabel.textContent = isProject ? "Project" : "Global";
+        ui.modeBtn.title = isProject
+          ? "Mode: Project (pinned to this window's repo; click for Global)"
+          : "Mode: Global (view all repos and history; click for Project)";
+
+        if (data.repoRoot) {
+          ui.pauseBtn.hidden = false;
+          ui.pauseBtn.textContent = data.ignored ? "Resume" : "Pause";
+          ui.pauseBtn.classList.toggle("active", Boolean(data.ignored));
+          ui.handoffBtn.hidden = !data.hasTodo;
+        } else {
+          ui.pauseBtn.hidden = true;
+          ui.handoffBtn.hidden = true;
+        }
+        ui.pauseBanner.hidden = !data.ignored;
+
+        // 6 KB size gauge
+        if (data.hasTodo && data.todo) {
+          const kb = (data.todo.bytes / 1024).toFixed(1);
+          const maxKb = (data.todo.maxBytes / 1024).toFixed(1);
+          const pct = Math.min(100, Math.round(data.todo.ratio * 100));
+          ui.gaugeFill.style.width = `${pct}%`;
+          ui.gaugeFill.className = "gauge-fill";
+          ui.gaugeText.className = "gauge-text";
+          if (data.todo.bytes > data.todo.maxBytes) {
+            ui.gaugeFill.classList.add("danger");
+            ui.gaugeText.classList.add("danger");
+          } else if (data.todo.ratio >= 0.85) {
+            ui.gaugeFill.classList.add("warn");
+            ui.gaugeText.classList.add("warn");
+          }
+          ui.gaugeText.textContent = `${kb} / ${maxKb} KB`;
+        } else {
+          ui.gaugeFill.style.width = "0%";
+          ui.gaugeFill.className = "gauge-fill";
+          ui.gaugeText.className = "gauge-text";
+          ui.gaugeText.textContent = "0.0 / 6.0 KB";
+        }
+
+        // Surface source pill (CLI / APP / IDE)
+        if (data.activeSurface) {
+          ui.surfaceBadge.hidden = false;
+          ui.surfaceBadge.textContent = String(data.activeSurface).toUpperCase();
+          ui.surfaceBadge.title = `Last active surface: ${String(data.activeSurface).toUpperCase()}`;
+        } else {
+          ui.surfaceBadge.hidden = true;
+        }
+
+        // Status badge
+        const badge = data.statusBadge;
+        if (badge && badge.label) {
+          ui.statusBadge.hidden = false;
+          ui.statusBadge.textContent = badge.label;
+          ui.statusBadge.className = "status-badge";
+          if (badge.kind === "post_compaction" || badge.kind === "bootstrap_required") {
+            ui.statusBadge.classList.add("warn");
+          } else if (badge.kind === "milestone_done" || badge.kind === "todo_updated") {
+            ui.statusBadge.classList.add("ok");
+          }
+        } else {
+          ui.statusBadge.hidden = true;
+        }
+      }
+
+      function renderActiveStage(data) {
+        const todo = data.todo;
+        ui.activeCard.hidden = false;
+
+        ui.stageTitle.textContent = todo.activeStageTitle || "Active Stage";
+        const droppedCount = todo.droppedCount || 0;
+        const activeTotal = Math.max(0, todo.totalCount - droppedCount);
+        ui.stageCounter.textContent =
+          droppedCount > 0
+            ? `${todo.completedCount} / ${activeTotal} · -${droppedCount}`
+            : `${todo.completedCount} / ${todo.totalCount}`;
+        ui.stageCounter.className = todo.stageAllDone ? "counter-pill done" : "counter-pill";
+
+        const pct = todo.stageAllDone
+          ? 100
+          : activeTotal > 0
+            ? Math.round((todo.completedCount / activeTotal) * 100)
+            : 0;
+        ui.stageProgressFill.style.width = `${pct}%`;
+        ui.stageProgressFill.className = todo.stageAllDone ? "progress-slim-fill done" : "progress-slim-fill";
+
+        // Subbar: ACTIVE_DOMAINS + VERIFY_CMD
+        ui.stageSubbar.replaceChildren();
+        const hasDomains = Array.isArray(todo.activeDomains) && todo.activeDomains.length > 0;
+        const hasVerify = Boolean(todo.verifyCmd);
+        ui.stageSubbar.hidden = !hasDomains && !hasVerify;
+
+        if (hasDomains) {
+          for (const dom of todo.activeDomains) {
+            const chip = document.createElement("span");
+            chip.className = "chip";
+            chip.textContent = dom;
+            ui.stageSubbar.appendChild(chip);
+          }
+        }
+
+        if (hasVerify) {
+          const box = document.createElement("div");
+          box.className = "verify-box";
+          const code = document.createElement("span");
+          code.className = "verify-code";
+          code.textContent = todo.verifyCmd;
+          code.title = todo.verifyCmd;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "copy-btn";
+          btn.textContent = "Copy";
+          btn.addEventListener("click", async () => {
+            if (await writeClipboard(todo.verifyCmd)) {
+              btn.textContent = "Copied";
+              setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+            } else {
+              showToast("Copy failed; please copy the verify command manually");
+            }
+          });
+          box.appendChild(code);
+          box.appendChild(btn);
+          ui.stageSubbar.appendChild(box);
+        }
+
+        // Checklist rows
+        ui.checklist.replaceChildren();
+        if (!todo.checklist || todo.checklist.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "group-label";
+          empty.textContent = "No checklist items in the active stage";
+          ui.checklist.appendChild(empty);
+          return;
+        }
+
+        let lastGroup = null;
+        for (const item of todo.checklist) {
+          if (item.group && item.group !== lastGroup) {
+            lastGroup = item.group;
+            const grp = document.createElement("div");
+            grp.className = "group-label";
+            grp.textContent = item.group;
+            ui.checklist.appendChild(grp);
+          }
+
+          const row = document.createElement("div");
+          row.className = "todo-item";
+          if (item.checked) row.classList.add("is-done");
+          if (item.inProgress) row.classList.add("is-wip");
+          if (item.dropped) row.classList.add("is-dropped");
+          if (item.isNext && !item.inProgress) row.classList.add("is-next");
+
+          const box = document.createElement("span");
+          box.className = "check-box";
+          box.textContent = item.checked ? "✓" : item.inProgress ? "~" : item.dropped ? "–" : "";
+
+          const body = document.createElement("div");
+          body.className = "todo-body";
+          if (item.inProgress) {
+            const tag = document.createElement("span");
+            tag.className = "wip-tag";
+            tag.textContent = "WIP";
+            body.appendChild(tag);
+          } else if (item.dropped) {
+            const tag = document.createElement("span");
+            tag.className = "drop-tag";
+            tag.textContent = "DROPPED";
+            body.appendChild(tag);
+          } else if (item.isNext) {
+            const tag = document.createElement("span");
+            tag.className = "next-tag";
+            tag.textContent = "NEXT";
+            body.appendChild(tag);
+          }
+          appendFormattedText(body, item.text);
+
+          row.appendChild(box);
+          row.appendChild(body);
+          row.addEventListener("click", () => handleToggle(row, data.repoRoot, item));
+          ui.checklist.appendChild(row);
+        }
+      }
+
+      function renderLedger(data) {
+        const ledger = data.todo?.ledger || [];
+        if (ledger.length === 0) {
+          ui.ledgerSection.hidden = true;
+          return;
+        }
+        ui.ledgerSection.hidden = false;
+        const doneCount = ledger.filter((i) => i.checked).length;
+        ui.ledgerCounter.textContent = `${doneCount} / ${ledger.length}`;
+        ui.ledgerCounter.className = doneCount === ledger.length ? "counter-pill done" : "counter-pill";
+
+        ui.ledgerList.replaceChildren();
+        for (const item of ledger) {
+          const row = document.createElement("div");
+          row.className = item.checked ? "ledger-row done" : "ledger-row";
+
+          const mark = document.createElement("span");
+          mark.className = "ledger-mark";
+          mark.textContent = item.checked ? "✓" : "○";
+
+          const txt = document.createElement("div");
+          txt.style.minWidth = "0";
+          appendFormattedText(txt, item.text);
+
+          row.appendChild(mark);
+          row.appendChild(txt);
+          ui.ledgerList.appendChild(row);
+        }
+      }
+
+      function renderRouterAndDeny(data) {
+        const router = data.todo?.domainRouter || [];
+        const deny = data.todo?.denyPaths || [];
+        if (router.length === 0 && deny.length === 0) {
+          ui.routerSection.hidden = true;
+          return;
+        }
+        ui.routerSection.hidden = false;
+        ui.routerCounter.textContent = `${router.length}`;
+
+        ui.routerContent.replaceChildren();
+        if (router.length > 0) {
+          const table = document.createElement("table");
+          table.className = "router-table";
+          const thead = document.createElement("thead");
+          const htr = document.createElement("tr");
+          for (const h of ["Domain", "Trigger", "Path"]) {
+            const th = document.createElement("th");
+            th.textContent = h;
+            htr.appendChild(th);
+          }
+          thead.appendChild(htr);
+          table.appendChild(thead);
+
+          const tbody = document.createElement("tbody");
+          for (const entry of router) {
+            const tr = document.createElement("tr");
+
+            const tdDom = document.createElement("td");
+            const domWrap = document.createElement("span");
+            domWrap.className = "domain-name";
+            if (entry.active) {
+              const dot = document.createElement("span");
+              dot.className = "domain-active-dot";
+              dot.title = "Active domain (ACTIVE_DOMAINS)";
+              domWrap.appendChild(dot);
+            }
+            const domTxt = document.createElement("span");
+            domTxt.textContent = entry.domain;
+            domWrap.appendChild(domTxt);
+            tdDom.appendChild(domWrap);
+
+            const tdTrig = document.createElement("td");
+            tdTrig.textContent = entry.trigger || entry.boundary || "-";
+
+            const tdPath = document.createElement("td");
+            if (entry.exists) {
+              const linkBtn = document.createElement("button");
+              linkBtn.type = "button";
+              linkBtn.className = "doc-link-btn";
+              linkBtn.textContent = entry.path;
+              linkBtn.title = "Preview domain doc read-only (zero context cost)";
+              linkBtn.addEventListener("click", () => openDocPreview(data.repoRoot, entry.path));
+              tdPath.appendChild(linkBtn);
+            } else {
+              const miss = document.createElement("span");
+              miss.className = "doc-missing";
+              miss.textContent = `${entry.path} (missing)`;
+              tdPath.appendChild(miss);
+            }
+
+            tr.appendChild(tdDom);
+            tr.appendChild(tdTrig);
+            tr.appendChild(tdPath);
+            tbody.appendChild(tr);
+          }
+          table.appendChild(tbody);
+          ui.routerContent.appendChild(table);
+        } else {
+          const hint = document.createElement("div");
+          hint.className = "group-label";
+          hint.textContent = "No DOMAIN ROUTER table configured in todo.md";
+          ui.routerContent.appendChild(hint);
+        }
+
+        ui.denyStrip.replaceChildren();
+        if (deny.length > 0) {
+          ui.denyStrip.hidden = false;
+          const lbl = document.createElement("span");
+          lbl.className = "deny-label";
+          lbl.textContent = "DENY_PATHS:";
+          ui.denyStrip.appendChild(lbl);
+          for (const d of deny) {
+            const p = document.createElement("span");
+            p.className = "deny-pill";
+            p.textContent = d;
+            ui.denyStrip.appendChild(p);
+          }
+        } else {
+          ui.denyStrip.hidden = true;
+        }
+      }
+
+      function renderState(data) {
+        const prevRepo = state.lastRepoRoot;
+        state.currentData = data;
+        state.lastRepoRoot = data.repoRoot || null;
+        renderTopbar(data);
+
+        if (prevRepo !== state.lastRepoRoot && typeof agyExtra !== "undefined") {
+          if (agyExtra.activeTab === "ledger") loadLedger();
+          if (agyExtra.activeTab === "history") loadHistoryList();
+        }
+
+        if (!data.hasTodo || !data.todo) {
+          ui.activeCard.hidden = true;
+          ui.ledgerSection.hidden = true;
+          ui.routerSection.hidden = true;
+          ui.emptyView.hidden = false;
+          if (data.selectionMode === "window_empty") {
+            ui.emptyTitle.textContent = "No repository bound to this window";
+            ui.emptyDesc.textContent = "Currently in Project mode; switch to Global or pick a repository from the dropdown above.";
+          } else {
+            ui.emptyTitle.textContent = data.repoName
+              ? `${data.repoName} has no todo.md yet`
+              : "Waiting for an active repository";
+            ui.emptyDesc.textContent = data.repoRoot
+              ? "Run /baby-agy in chat to scan domains with a subagent and create a dual-zone todo.md."
+              : "Start a session inside a Git repository and this pane will follow todo.md live.";
+          }
+          ui.emptyIgnoreBtn.hidden = !data.repoRoot || Boolean(data.ignored);
+          return;
+        }
+
+        ui.emptyView.hidden = true;
+        renderActiveStage(data);
+        renderLedger(data);
+        renderRouterAndDeny(data);
+      }
+
+      async function handleToggle(rowEl, repoRoot, item) {
+        rowEl.classList.add("is-busy");
+        try {
+          const res = await apiFetch("/api/toggle", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(
+              item.dropped
+                ? {
+                    repoRoot,
+                    lineIndex: item.lineIndex,
+                    status: "pending",
+                    expectedText: item.text
+                  }
+                : {
+                    repoRoot,
+                    lineIndex: item.lineIndex,
+                    checked: !item.checked,
+                    expectedText: item.text
+                  }
+            )
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            showToast(data.error || "Toggle failed");
+            await pollState(true);
+            return;
+          }
+          state.lastSig = data.sig;
+          renderState(data);
+        } catch (err) {
+          showToast(`Toggle failed: ${err.message}`);
+        } finally {
+          rowEl.classList.remove("is-busy");
+        }
+      }
+
+      async function openDocPreview(repoRoot, docPath) {
+        ui.drawerTitle.textContent = docPath;
+        ui.drawerBody.textContent = "Loading...";
+        ui.drawerBackdrop.hidden = false;
+        try {
+          const qs = new URLSearchParams({ repo: repoRoot, path: docPath });
+          const res = await apiFetch(`/api/doc?${qs.toString()}`);
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            ui.drawerBody.textContent = data.error || "Cannot preview this document";
+            return;
+          }
+          const suffix = data.truncated ? "\n\n[... File exceeds 512 KB; showing first 512 KB ...]" : "";
+          ui.drawerBody.textContent = `${data.content}${suffix}`;
+        } catch (err) {
+          ui.drawerBody.textContent = `Read failed: ${err.message}`;
+        }
+      }
+
+      function closeDrawer() {
+        ui.drawerBackdrop.hidden = true;
+      }
+
+      async function pollState(force = false) {
+        if (state.inFlight) return;
+        state.inFlight = true;
+        try {
+          const qs = new URLSearchParams();
+          if (state.viewMode === "global" && state.manualRepo) {
+            qs.set("repo", state.manualRepo);
+          }
+          if (state.viewMode === "project") {
+            if (state.hostUris.length > 0) {
+              qs.set("hostUris", JSON.stringify(state.hostUris));
+            } else if (state.hasHostWorkspacePush) {
+              qs.set("strictWindow", "1");
+            }
+          }
+          if (!force && state.lastSig) {
+            qs.set("since", state.lastSig);
+          }
+          const res = await apiFetch(`/api/state?${qs.toString()}`);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!data || !data.ok) return;
+          state.lastSig = data.sig || null;
+          if (data.unchanged) return;
+          renderState(data);
+        } catch {
+          // Silent transient poll failure
+        } finally {
+          state.inFlight = false;
+        }
+      }
+
+      function syncScopeButtons() {
+        if (typeof tabEls === "undefined" || typeof agyExtra === "undefined") return;
+        tabEls.ledgerScopeBtn.textContent = agyExtra.ledgerScope === "repo" ? "This Repo" : "All Repos";
+        tabEls.ledgerScopeBtn.classList.toggle("active", agyExtra.ledgerScope === "repo");
+        tabEls.historyScopeBtn.textContent = agyExtra.historyScope === "repo" ? "This Repo" : "All Sessions";
+        tabEls.historyScopeBtn.classList.toggle("active", agyExtra.historyScope === "repo");
+      }
+
+      function applyViewMode(mode, { keepManualRepo = false } = {}) {
+        state.viewMode = mode === "global" ? "global" : "project";
+        if (state.viewMode === "project") {
+          state.manualRepo = null;
+          if (typeof agyExtra !== "undefined") {
+            agyExtra.ledgerScope = "repo";
+            agyExtra.historyScope = "repo";
+          }
+        } else {
+          if (!keepManualRepo) state.manualRepo = null;
+          if (typeof agyExtra !== "undefined") {
+            agyExtra.ledgerScope = "all";
+            agyExtra.historyScope = "all";
+          }
+        }
+        syncScopeButtons();
+        state.lastSig = null;
+        pollState(true);
+        if (typeof agyExtra !== "undefined") {
+          if (agyExtra.activeTab === "ledger") loadLedger();
+          if (agyExtra.activeTab === "history") loadHistoryList();
+        }
+      }
+
+      // Wire controls
+      ui.repoSelect.addEventListener("change", () => {
+        const chosen = ui.repoSelect.value;
+        if (!chosen) return;
+        state.manualRepo = chosen;
+        applyViewMode("global", { keepManualRepo: true });
+      });
+
+      ui.modeBtn.addEventListener("click", () => {
+        applyViewMode(state.viewMode === "project" ? "global" : "project");
+      });
+
+      async function setRepoIgnoredState(ignored) {
+        const repoRoot = state.currentData?.repoRoot;
+        if (!repoRoot) return;
+        try {
+          const res = await apiFetch("/api/ignore", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              repoRoot,
+              ignored: Boolean(ignored),
+              hostUris: state.hostUris
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            showToast(data.error || "Action failed");
+            return;
+          }
+          state.lastSig = data.sig;
+          renderState(data);
+        } catch (err) {
+          showToast(`Action failed: ${err.message}`);
+        }
+      }
+
+      ui.handoffBtn.addEventListener("click", async () => {
+        const repoRoot = state.currentData?.repoRoot;
+        if (!repoRoot) return;
+        try {
+          const qs = new URLSearchParams({ repo: repoRoot });
+          const res = await apiFetch(`/api/handoff?${qs.toString()}`);
+          const data = await res.json();
+          if (!res.ok || !data?.ok || !data.prompt) {
+            showToast(data?.error || "Failed to build handoff pack");
+            return;
+          }
+          if (await writeClipboard(data.prompt)) {
+            const orig = ui.handoffBtn.textContent;
+            ui.handoffBtn.textContent = "Copied";
+            setTimeout(() => { ui.handoffBtn.textContent = orig; }, 1400);
+            showToast(`Copied handoff pack (${(data.bytes / 1024).toFixed(1)} KB) — paste into a new session`);
+          } else {
+            showToast("Clipboard copy failed");
+          }
+        } catch (err) {
+          showToast(`Failed to build handoff pack: ${err.message}`);
+        }
+      });
+
+      ui.pauseBtn.addEventListener("click", () => {
+        setRepoIgnoredState(!state.currentData?.ignored);
+      });
+
+      ui.resumeBtn.addEventListener("click", () => {
+        setRepoIgnoredState(false);
+      });
+
+      ui.emptyIgnoreBtn.addEventListener("click", () => {
+        setRepoIgnoredState(true);
+      });
+
+      ui.refreshBtn.addEventListener("click", () => {
+        state.lastSig = null;
+        pollState(true);
+      });
+
+      ui.drawerClose.addEventListener("click", closeDrawer);
+      ui.drawerBackdrop.addEventListener("click", (e) => {
+        if (e.target === ui.drawerBackdrop) closeDrawer();
+      });
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !ui.drawerBackdrop.hidden) closeDrawer();
+      });
+
+      // Subscribe to AGY host workspace changes when running inside Aux Pane
+      if (window.sidecar && typeof window.sidecar.onWorkspaceChange === "function") {
+        window.sidecar.onWorkspaceChange((uris) => {
+          state.hasHostWorkspacePush = true;
+          state.hostUris = Array.isArray(uris) ? uris : [];
+          state.lastSig = null;
+          pollState(true);
+        });
+      }
+
+      pollState(true);
+      setInterval(() => pollState(false), POLL_MS);
+
+      // --- Baby AGY Tabs: Ledger / Weekly Export / Private Notes / On-Demand History ---
+      const tabEls = {
+        todoBtn: document.getElementById("tab-todo"),
+        ledgerBtn: document.getElementById("tab-ledger"),
+        historyBtn: document.getElementById("tab-history"),
+        todoPane: document.getElementById("pane-todo"),
+        ledgerPane: document.getElementById("pane-ledger"),
+        historyPane: document.getElementById("pane-history"),
+        prefLedgerBtn: document.getElementById("pref-ledger-btn"),
+        prefNoteBtn: document.getElementById("pref-note-btn"),
+        weekSelect: document.getElementById("week-select"),
+        ledgerScopeBtn: document.getElementById("ledger-scope-btn"),
+        includeSessionsBtn: document.getElementById("include-sessions-btn"),
+        copyMdBtn: document.getElementById("copy-md-btn"),
+        copyPromptBtn: document.getElementById("copy-prompt-btn"),
+        quickNoteInput: document.getElementById("quick-note-input"),
+        quickNoteAdd: document.getElementById("quick-note-add"),
+        privateNoteArea: document.getElementById("private-note-area"),
+        privateNoteBytes: document.getElementById("private-note-bytes"),
+        privateNoteSave: document.getElementById("private-note-save"),
+        ledgerEntries: document.getElementById("ledger-entries"),
+        historyHeader: document.getElementById("history-header"),
+        historyScopeBtn: document.getElementById("history-scope-btn"),
+        historySearchRow: document.getElementById("history-search-row"),
+        historySearchInput: document.getElementById("history-search-input"),
+        historyBackBtn: document.getElementById("history-back-btn"),
+        historyReloadBtn: document.getElementById("history-reload-btn"),
+        historyList: document.getElementById("history-list"),
+        historyDetail: document.getElementById("history-detail")
+      };
+
+      const agyExtra = {
+        activeTab: "todo",
+        ledgerWeek: "",
+        ledgerScope: "repo",
+        includeSessions: true,
+        historyScope: "repo",
+        historySearchTimer: null,
+        ledgerCache: null,
+        prefs: { injectLedgerToAgent: false, injectPrivateNotesToAgent: false }
+      };
+
+      syncScopeButtons();
+
+      function clearChildren(el) {
+        while (el.firstChild) el.removeChild(el.firstChild);
+      }
+
+      function switchTab(tab) {
+        agyExtra.activeTab = tab;
+        tabEls.todoBtn.classList.toggle("active", tab === "todo");
+        tabEls.ledgerBtn.classList.toggle("active", tab === "ledger");
+        tabEls.historyBtn.classList.toggle("active", tab === "history");
+        tabEls.todoPane.hidden = tab !== "todo";
+        tabEls.ledgerPane.hidden = tab !== "ledger";
+        tabEls.historyPane.hidden = tab !== "history";
+        if (tab === "ledger") loadLedger();
+        if (tab === "history") loadHistoryList();
+      }
+
+      function renderPrefs(prefs) {
+        agyExtra.prefs = prefs || agyExtra.prefs;
+        const onL = Boolean(agyExtra.prefs.injectLedgerToAgent);
+        const onN = Boolean(agyExtra.prefs.injectPrivateNotesToAgent);
+        tabEls.prefLedgerBtn.textContent = onL ? "Ledger: ON" : "Ledger: OFF";
+        tabEls.prefLedgerBtn.classList.toggle("active", onL);
+        tabEls.prefNoteBtn.textContent = onN ? "Notes: ON" : "Notes: OFF";
+        tabEls.prefNoteBtn.classList.toggle("active", onN);
+      }
+
+      function formatStamp(ts) {
+        const d = new Date(ts || Date.now());
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      async function loadLedger() {
+        const qs = new URLSearchParams();
+        if (agyExtra.ledgerWeek) qs.set("week", agyExtra.ledgerWeek);
+        qs.set("scope", agyExtra.ledgerScope);
+        qs.set("includeSessions", agyExtra.includeSessions ? "1" : "0");
+        if (state.currentData?.repoRoot) qs.set("repo", state.currentData.repoRoot);
+        try {
+          const res = await apiFetch(`/api/ledger?${qs.toString()}`);
+          const data = await res.json();
+          if (!res.ok || !data.ok) return;
+          agyExtra.ledgerCache = data;
+          renderPrefs(data.prefs);
+
+          clearChildren(tabEls.weekSelect);
+          const allOpt = document.createElement("option");
+          allOpt.value = "all";
+          allOpt.textContent = "All Weeks";
+          tabEls.weekSelect.appendChild(allOpt);
+          for (const wk of data.weeks || []) {
+            const opt = document.createElement("option");
+            opt.value = wk;
+            opt.textContent = wk === data.currentWeek ? `${wk} (This Week)` : wk;
+            tabEls.weekSelect.appendChild(opt);
+          }
+          tabEls.weekSelect.value = agyExtra.ledgerWeek || data.week || data.currentWeek;
+
+          tabEls.privateNoteArea.value = data.privateNote?.content || "";
+          tabEls.privateNoteBytes.textContent = `${data.privateNote?.bytes || 0} / ${data.privateNote?.maxBytes || 1024} B`;
+
+          clearChildren(tabEls.ledgerEntries);
+          if (!data.entries || data.entries.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "empty-card";
+            empty.textContent = "No ledger entries for this period yet (completed milestones are recorded automatically, or add a note above).";
+            tabEls.ledgerEntries.appendChild(empty);
+            return;
+          }
+
+          const kindLabels = { milestone: "Milestone", stage: "Stage", compaction: "Compact", note: "Note" };
+          for (const item of data.entries) {
+            const row = document.createElement("div");
+            row.className = "entry-item";
+
+            const tag = document.createElement("span");
+            tag.className = `entry-tag ${item.kind || "note"}`;
+            tag.textContent = kindLabels[item.kind] || "Note";
+            row.appendChild(tag);
+
+            const main = document.createElement("div");
+            main.className = "entry-main";
+            const txt = document.createElement("div");
+            txt.textContent = item.text || "";
+            main.appendChild(txt);
+
+            const meta = document.createElement("div");
+            meta.className = "entry-meta";
+            const filesPart = item.files?.length ? ` · ${item.files.slice(0, 3).join(", ")}` : "";
+            meta.textContent = `${formatStamp(item.ts)} · ${item.repoName || "global"}${filesPart}`;
+            main.appendChild(meta);
+            row.appendChild(main);
+
+            const del = document.createElement("button");
+            del.type = "button";
+            del.className = "del-btn";
+            del.title = "Delete entry";
+            del.textContent = "×";
+            del.addEventListener("click", async () => {
+              await apiFetch("/api/ledger/note", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "delete", week: item.week, id: item.id })
+              });
+              loadLedger();
+            });
+            row.appendChild(del);
+            tabEls.ledgerEntries.appendChild(row);
+          }
+        } catch {}
+      }
+
+      async function loadHistoryList() {
+        tabEls.historyList.hidden = false;
+        tabEls.historyDetail.hidden = true;
+        tabEls.historyBackBtn.hidden = true;
+        tabEls.historySearchRow.hidden = false;
+        tabEls.historyScopeBtn.hidden = false;
+        tabEls.historyHeader.textContent = "Recent Sessions (On-demand Read-only)";
+        const qs = new URLSearchParams();
+        const q = (tabEls.historySearchInput.value || "").trim();
+        if (q) qs.set("q", q);
+        qs.set("scope", agyExtra.historyScope);
+        if (state.currentData?.repoRoot) qs.set("repo", state.currentData.repoRoot);
+        try {
+          const res = await apiFetch(`/api/history?${qs.toString()}`);
+          const data = await res.json();
+          if (!res.ok || !data.ok) return;
+          clearChildren(tabEls.historyList);
+          if (!data.sessions || data.sessions.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "empty-card";
+            empty.textContent = q ? "No sessions match your search query." : "No local Antigravity sessions found.";
+            tabEls.historyList.appendChild(empty);
+            return;
+          }
+          for (const s of data.sessions) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "hist-item";
+
+            const topRow = document.createElement("div");
+            topRow.style.display = "flex";
+            topRow.style.alignItems = "center";
+            topRow.style.gap = "5px";
+            if (s.repoName) {
+              const badge = document.createElement("span");
+              badge.className = "entry-tag stage";
+              badge.textContent = s.repoName;
+              topRow.appendChild(badge);
+            }
+            const title = document.createElement("div");
+            title.className = "hist-title";
+            title.style.flex = "1";
+            title.textContent = s.title || s.shortId;
+            topRow.appendChild(title);
+            btn.appendChild(topRow);
+
+            const meta = document.createElement("div");
+            meta.className = "hist-meta";
+            const filesPart = s.editedFiles?.length ? ` · edited: ${s.editedFiles.slice(0, 3).join(", ")}` : "";
+            meta.textContent = `${formatStamp(s.updatedAt)} · ${s.turnCount || 0} turns · ${s.shortId}${filesPart}`;
+            btn.appendChild(meta);
+            btn.addEventListener("click", () => loadHistoryDetail(s.conversationId, s.title));
+            tabEls.historyList.appendChild(btn);
+          }
+        } catch {}
+      }
+
+      async function loadHistoryDetail(convId, title) {
+        try {
+          const res = await apiFetch(`/api/history/detail?id=${encodeURIComponent(convId)}`);
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            showToast(data.error || "Failed to load session history");
+            return;
+          }
+          tabEls.historyList.hidden = true;
+          tabEls.historyDetail.hidden = false;
+          tabEls.historyBackBtn.hidden = false;
+          tabEls.historySearchRow.hidden = true;
+          tabEls.historyScopeBtn.hidden = true;
+          const repoTag = data.repoName ? `[${data.repoName}] ` : "";
+          tabEls.historyHeader.textContent = `${repoTag}${(title || convId).slice(0, 26)} (${data.turnCount} turns)`;
+          clearChildren(tabEls.historyDetail);
+
+          for (const t of data.turns || []) {
+            const card = document.createElement("div");
+            card.className = "turn-card";
+
+            const head = document.createElement("div");
+            head.style.display = "flex";
+            head.style.alignItems = "flex-start";
+            head.style.gap = "6px";
+
+            const u = document.createElement("div");
+            u.className = "turn-u";
+            u.style.flex = "1";
+            u.textContent = `#${t.turn} ${t.user}`;
+            head.appendChild(u);
+
+            const targetRepo = data.repoRoot || state.currentData?.repoRoot || "";
+            const excerptSummary = () => {
+              const firstAns = (t.assistant || "").split(/\r?\n/)[0].slice(0, 120);
+              return `${t.user.slice(0, 80)}${firstAns ? ` → ${firstAns}` : ""}`;
+            };
+
+            const toLedgerBtn = document.createElement("button");
+            toLedgerBtn.type = "button";
+            toLedgerBtn.className = "pill-btn";
+            toLedgerBtn.style.height = "20px";
+            toLedgerBtn.style.fontSize = "10px";
+            toLedgerBtn.textContent = "+ Ledger";
+            toLedgerBtn.title = "Save this turn summary and edited files to the weekly ledger";
+            toLedgerBtn.addEventListener("click", async () => {
+              const r = await apiFetch("/api/ledger/note", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  repoRoot: targetRepo,
+                  kind: "note",
+                  text: excerptSummary(),
+                  files: t.editedFiles || []
+                })
+              });
+              const j = await r.json();
+              if (j?.ok) showToast("Added to weekly ledger");
+            });
+            head.appendChild(toLedgerBtn);
+
+            const toNoteBtn = document.createElement("button");
+            toNoteBtn.type = "button";
+            toNoteBtn.className = "pill-btn";
+            toNoteBtn.style.height = "20px";
+            toNoteBtn.style.fontSize = "10px";
+            toNoteBtn.textContent = "+ Note";
+            toNoteBtn.title = "Append to local private note (untracked)";
+            toNoteBtn.addEventListener("click", async () => {
+              const r = await apiFetch("/api/private-note", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  repoRoot: targetRepo,
+                  append: true,
+                  content: excerptSummary()
+                })
+              });
+              const j = await r.json();
+              if (j?.ok) showToast("Appended to local private note");
+            });
+            head.appendChild(toNoteBtn);
+            card.appendChild(head);
+
+            if (t.assistant) {
+              const a = document.createElement("div");
+              a.className = "turn-a";
+              a.textContent = t.assistant;
+              card.appendChild(a);
+
+              if (t.hasMore) {
+                let expanded = false;
+                const toggleBtn = document.createElement("button");
+                toggleBtn.type = "button";
+                toggleBtn.className = "copy-btn";
+                toggleBtn.style.alignSelf = "flex-start";
+                toggleBtn.textContent = "Expand";
+                toggleBtn.addEventListener("click", () => {
+                  expanded = !expanded;
+                  a.textContent = expanded ? t.assistantFull : t.assistant;
+                  toggleBtn.textContent = expanded ? "Collapse" : "Expand";
+                });
+                card.appendChild(toggleBtn);
+              }
+            }
+
+            if (t.editedFiles?.length) {
+              const fRow = document.createElement("div");
+              fRow.className = "turn-meta";
+              fRow.style.color = "var(--green-fg)";
+              fRow.textContent = `Edited: ${t.editedFiles.join(", ")}`;
+              card.appendChild(fRow);
+            }
+
+            if (t.commands?.length) {
+              const cRow = document.createElement("div");
+              cRow.className = "turn-meta";
+              cRow.textContent = `Commands: ${t.commands.slice(0, 2).join(" ; ")}`;
+              card.appendChild(cRow);
+            } else if (t.toolCount > 0) {
+              const m = document.createElement("div");
+              m.className = "turn-meta";
+              m.textContent = `${t.toolCount} tool calls: ${(t.tools || []).join(", ")}`;
+              card.appendChild(m);
+            }
+
+            tabEls.historyDetail.appendChild(card);
+          }
+        } catch {}
+      }
+
+      tabEls.todoBtn.addEventListener("click", () => switchTab("todo"));
+      tabEls.ledgerBtn.addEventListener("click", () => switchTab("ledger"));
+      tabEls.historyBtn.addEventListener("click", () => switchTab("history"));
+      tabEls.weekSelect.addEventListener("change", () => {
+        agyExtra.ledgerWeek = tabEls.weekSelect.value;
+        loadLedger();
+      });
+      tabEls.ledgerScopeBtn.addEventListener("click", () => {
+        agyExtra.ledgerScope = agyExtra.ledgerScope === "repo" ? "all" : "repo";
+        tabEls.ledgerScopeBtn.textContent = agyExtra.ledgerScope === "repo" ? "This Repo" : "All Repos";
+        tabEls.ledgerScopeBtn.classList.toggle("active", agyExtra.ledgerScope === "repo");
+        loadLedger();
+      });
+      tabEls.includeSessionsBtn.addEventListener("click", () => {
+        agyExtra.includeSessions = !agyExtra.includeSessions;
+        tabEls.includeSessionsBtn.textContent = agyExtra.includeSessions ? "Sessions: ON" : "Sessions: OFF";
+        tabEls.includeSessionsBtn.classList.toggle("active", agyExtra.includeSessions);
+        loadLedger();
+      });
+      tabEls.historyScopeBtn.addEventListener("click", () => {
+        agyExtra.historyScope = agyExtra.historyScope === "all" ? "repo" : "all";
+        tabEls.historyScopeBtn.textContent = agyExtra.historyScope === "repo" ? "This Repo" : "All Sessions";
+        tabEls.historyScopeBtn.classList.toggle("active", agyExtra.historyScope === "repo");
+        loadHistoryList();
+      });
+      tabEls.historySearchInput.addEventListener("input", () => {
+        clearTimeout(agyExtra.historySearchTimer);
+        agyExtra.historySearchTimer = setTimeout(() => loadHistoryList(), 180);
+      });
+      tabEls.prefLedgerBtn.addEventListener("click", async () => {
+        const res = await apiFetch("/api/prefs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ injectLedgerToAgent: !agyExtra.prefs.injectLedgerToAgent })
+        });
+        const data = await res.json();
+        if (data?.ok) {
+          renderPrefs(data.prefs);
+          showToast(data.prefs.injectLedgerToAgent ? "ON: recent ledger will attach on SessionStart / compaction" : "OFF: ledger is local-only (0 injection)");
+        }
+      });
+      tabEls.prefNoteBtn.addEventListener("click", async () => {
+        const res = await apiFetch("/api/prefs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ injectPrivateNotesToAgent: !agyExtra.prefs.injectPrivateNotesToAgent })
+        });
+        const data = await res.json();
+        if (data?.ok) {
+          renderPrefs(data.prefs);
+          showToast(data.prefs.injectPrivateNotesToAgent ? "ON: private note will attach on SessionStart / compaction" : "OFF: private note is local-only (0 injection)");
+        }
+      });
+      async function submitQuickNote() {
+        const text = tabEls.quickNoteInput.value.trim();
+        if (!text) return;
+        const res = await apiFetch("/api/ledger/note", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ repoRoot: state.currentData?.repoRoot || "", text, kind: "note" })
+        });
+        const data = await res.json();
+        if (data?.ok) {
+          tabEls.quickNoteInput.value = "";
+          loadLedger();
+          showToast("Saved to weekly ledger");
+        }
+      }
+      tabEls.quickNoteAdd.addEventListener("click", submitQuickNote);
+      tabEls.quickNoteInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") submitQuickNote();
+      });
+      tabEls.privateNoteSave.addEventListener("click", async () => {
+        const res = await apiFetch("/api/private-note", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ repoRoot: state.currentData?.repoRoot || "", content: tabEls.privateNoteArea.value })
+        });
+        const data = await res.json();
+        if (data?.ok) {
+          tabEls.privateNoteBytes.textContent = `${data.privateNote?.bytes || 0} / ${data.privateNote?.maxBytes || 1024} B`;
+          showToast("Private note saved locally (untracked)");
+        }
+      });
+      async function copyText(str, okMsg) {
+        if (await writeClipboard(str)) {
+          showToast(okMsg);
+        } else {
+          showToast("Clipboard copy failed");
+        }
+      }
+      tabEls.copyMdBtn.addEventListener("click", () => {
+        const md = agyExtra.ledgerCache?.weeklyExport?.markdown;
+        if (md) copyText(md, "Copied weekly Markdown ledger");
+      });
+      tabEls.copyPromptBtn.addEventListener("click", () => {
+        const p = agyExtra.ledgerCache?.weeklyExport?.summaryPrompt;
+        if (p) copyText(p, "Copied weekly review prompt — paste into AGY or omp");
+      });
+      tabEls.historyBackBtn.addEventListener("click", loadHistoryList);
+      tabEls.historyReloadBtn.addEventListener("click", loadHistoryList);
+    })();
+  </script>
+</body>
+</html>

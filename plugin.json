@@ -1,0 +1,12 @@
+{
+  "name": "baby-agy",
+  "displayName": "Baby AGY",
+  "description": "Unified zero-dependency Antigravity harness: AGY behavioral suppression, dual-zone todo.md MMU page table, tool-agnostic incremental sync, weekly milestone ledger & history viewer with opt-in agent injection.",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Run /baby-agy to scan this repo with a subagent and initialize docs/domains/ plus a dual-zone todo.md",
+    "Verify the current active checklist item, archive new contracts to docs/domains/, and update todo.md",
+    "Review this week's Baby AGY ledger and distill key deliveries, pitfalls, and next-week priorities"
+  ]
+}
