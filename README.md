@@ -1,6 +1,18 @@
+<div align="center">
+
+<img src="assets/logo.png" alt="Baby AGY" width="112" height="112" />
+
 # Baby AGY
 
 **A zero-dependency adult-supervision harness built to wipe Google Antigravity's mess.**
+
+[![CI](https://github.com/ninthcj/baby-agy/actions/workflows/ci.yml/badge.svg)](https://github.com/ninthcj/baby-agy/actions/workflows/ci.yml)
+[![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
+[![Zero Dependencies](https://img.shields.io/badge/deps-0-38BDF8?style=flat-square)](#architecture-repotodomd-as-an-os-mmu-page-table)
+[![Zero MCP](https://img.shields.io/badge/MCP-0-38BDF8?style=flat-square)](#architecture-repotodomd-as-an-os-mmu-page-table)
+[![MIT License](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square)](./LICENSE)
+
+</div>
 
 > I tried leaving Antigravity's broken harness behind by wiring it into [`omp`](https://github.com/can1357/oh-my-pi) through Google's own **officially permitted** Agent Client Protocol (`agy acp`). Antigravity's black-box enforcement rewarded me by banning **four accounts**.
 >
