@@ -355,6 +355,53 @@ test("2. Line-range enforceSeenLines blocks unread ranges and unlocks via read_f
     );
     assert.equal(denyAfterCompact.decision, "deny");
     assert.match(denyAfterCompact.reason, /\[baby-agy:unread-file\]/);
+
+    // Regression: fresh read executed AFTER CHECKPOINT (before next PreInvocation) must NOT be wiped by POST_COMPACTION!
+    fs.appendFileSync(
+      transcriptPath,
+      JSON.stringify({ type: "CHECKPOINT", step_index: 20, created_at: "2026-12-15T12:25:00Z" }) + "\n",
+      "utf8"
+    );
+    fs.appendFileSync(
+      transcriptPath,
+      JSON.stringify({ type: "GENERIC", step_index: 21, content: "Showing lines 1-50 of 150" }) + "\n",
+      "utf8"
+    );
+    // Model reads L1-50 right after CHECKPOINT, BEFORE PreInvocation runs
+    handlePostToolUse(
+      {
+        ...base,
+        transcriptPath,
+        hookEventName: "PostToolUse",
+        toolCall: { id: "t8", name: "read_file", args: { Path: bigPath, StartLine: 1, EndLine: 50 } }
+      },
+      env
+    );
+    // Now PreInvocation detects CHECKPOINT #20 -> must keep the fresh post-checkpoint L1-50 read!
+    const postCompact2 = handlePreInvocation(
+      { ...base, hookEventName: "PreInvocation", invocationNum: 3, transcriptPath },
+      env
+    );
+    assert.match(postCompact2.injectSteps?.[0]?.systemMessage?.systemMessage || "", /post-compaction/);
+    // Reconcile todo.md to clear post-compaction lock
+    handlePreToolUse(
+      { ...base, hookEventName: "PreToolUse", toolCall: { id: "t9", name: "edit_file", args: { Path: path.join(repo, "todo.md") } } },
+      env
+    );
+    // Editing inside L1-50 succeeds WITHOUT forcing a redundant re-read!
+    const allowFreshPostCompactRead = handlePreToolUse(
+      {
+        ...base,
+        hookEventName: "PreToolUse",
+        toolCall: {
+          id: "t10",
+          name: "edit_file",
+          args: { Path: bigPath, Target: "export const line_10_v0 = 0;", Replacement: "export const line_10_v0 = 42;" }
+        }
+      },
+      env
+    );
+    assert.equal(allowFreshPostCompactRead.decision, "allow");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

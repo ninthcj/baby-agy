@@ -334,7 +334,9 @@ test("Pre-compaction 95% alert fires once at >=95% of 512K (input_tokens + cache
     const alertMsg = alert.injectSteps?.[0]?.systemMessage?.systemMessage || "";
     assert.match(alertMsg, /pre-compact-95/);
     assert.match(alertMsg, /95%/);
-    assert.match(alertMsg, /Update todo\.md/);
+    assert.match(alertMsg, /wip_checkpoint\.md/);
+    assert.match(alertMsg, /ONLY the live mental checkpoint of the CURRENT step/);
+    assert.match(alertMsg, /keeps todo\.md <=6KB clean/);
 
     // Next step still at 97% (496K) -> deduped, strictly {} (no spam!)
     fs.appendFileSync(
@@ -368,6 +370,132 @@ test("Pre-compaction 95% alert fires once at >=95% of 512K (input_tokens + cache
     assert.match(secondCycle.injectSteps?.[0]?.systemMessage?.systemMessage || "", /pre-compact-95/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("Ephemeral 95% WIP checkpoint: 1-shot flush guard, Sidecar/Handoff/POST_COMPACTION injection, and auto-delete on [x]", async () => {
+  const { handlePostToolUse, handlePreToolUse } = await import("../lib/handlers.mjs");
+  const { buildHandoffPrompt, getSidecarState } = await import("../lib/sidecar-service.mjs");
+  const { resolveWipCheckpointPath } = await import("../lib/wip-checkpoint.mjs");
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "baby-agy-wip-slot-"));
+  const repo = path.join(tmp, "repo");
+  const artDir = path.join(tmp, "art");
+  const bridgePath = path.join(tmp, "bridge.json");
+  const env = { BABY_AGY_BRIDGE_PATH: bridgePath };
+
+  try {
+    fs.mkdirSync(path.join(repo, ".git"), { recursive: true });
+    fs.mkdirSync(path.join(repo, "src"), { recursive: true });
+    fs.mkdirSync(artDir, { recursive: true });
+    fs.writeFileSync(path.join(repo, "todo.md"), MINIMAL_TODO, "utf8");
+    const codePath = path.join(repo, "src", "app.js");
+    fs.writeFileSync(codePath, "export const x = 1;\n", "utf8");
+    const transcriptPath = path.join(artDir, "transcript.jsonl");
+    fs.writeFileSync(transcriptPath, JSON.stringify({ step_index: 1, type: "USER_INPUT" }) + "\n", "utf8");
+
+    const base = {
+      conversationId: "conv-wip-slot",
+      workspacePaths: [repo],
+      cwd: repo,
+      artifactDirectoryPath: artDir,
+      transcriptPath
+    };
+
+    handleSessionStart({ ...base, hookEventName: "SessionStart" }, env);
+    // Mark src/app.js as read so enforceSeenLines does not interfere
+    handlePostToolUse(
+      { ...base, hookEventName: "PostToolUse", toolCall: { id: "r1", name: "read_file", args: { Path: codePath } } },
+      env
+    );
+
+    // Trigger 95% pre-compact alert
+    fs.appendFileSync(
+      transcriptPath,
+      JSON.stringify({ step_index: 2, type: "PLANNER_RESPONSE", input_tokens: 490000, cache_read_tokens: 0 }) + "\n"
+    );
+    const alert = handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 1 }, env);
+    const wipPath = resolveWipCheckpointPath(base, env);
+    assert.ok((alert.injectSteps?.[0]?.systemMessage?.systemMessage || "").includes(wipPath));
+
+    // 1. Model ignores 95% alert and tries to edit business code -> 1-shot pre-compact-flush DENY
+    const blockedOnce = handlePreToolUse(
+      {
+        ...base,
+        hookEventName: "PreToolUse",
+        toolCall: { id: "e1", name: "edit_file", args: { Path: codePath, Target: "x = 1", Replacement: "x = 2" } }
+      },
+      env
+    );
+    assert.equal(blockedOnce.decision, "deny");
+    assert.match(blockedOnce.reason, /\[baby-agy:pre-compact-flush\]/);
+
+    // 2. Model writes ONLY current-step mental checkpoint to wip_checkpoint.md -> ALLOW & Sidecar/Handoff see it
+    const wipNote = "- Verified: parser handles LF.\n- Blocker: CRLF offset off by 1.\n- Next: adjust slice in src/app.js.";
+    const allowWip = handlePreToolUse(
+      {
+        ...base,
+        hookEventName: "PreToolUse",
+        toolCall: { id: "w-wip", name: "write_file", args: { Path: wipPath, Content: wipNote } }
+      },
+      env
+    );
+    assert.equal(allowWip.decision, "allow");
+    fs.mkdirSync(path.dirname(wipPath), { recursive: true });
+    fs.writeFileSync(wipPath, wipNote, "utf8");
+    handlePostToolUse(
+      {
+        ...base,
+        hookEventName: "PostToolUse",
+        toolCall: { id: "w-wip", name: "write_file", args: { Path: wipPath, Content: wipNote } }
+      },
+      env
+    );
+
+    // Business edit now allowed cleanly
+    const allowCode = handlePreToolUse(
+      {
+        ...base,
+        hookEventName: "PreToolUse",
+        toolCall: { id: "e2", name: "edit_file", args: { Path: codePath, Target: "x = 1", Replacement: "x = 2" } }
+      },
+      env
+    );
+    assert.equal(allowCode.decision, "allow");
+
+    // Sidecar & Handoff both surface WIP checkpoint without touching todo.md
+    const sidecarState = getSidecarState({ repo }, env);
+    assert.equal(sidecarState.wipCheckpoint?.text, wipNote);
+    const handoff = buildHandoffPrompt({ repoRoot: repo }, env);
+    assert.match(handoff.prompt, /WIP_CHECKPOINT/);
+    assert.ok(handoff.prompt.includes("CRLF offset off by 1"));
+
+    // 3. Compaction occurs -> POST_COMPACTION auto-injects WIP_CHECKPOINT
+    fs.appendFileSync(
+      transcriptPath,
+      JSON.stringify({ step_index: 3, type: "CHECKPOINT", content: "Compacted" }) + "\n"
+    );
+    const reanchor = handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 2 }, env);
+    const reanchorMsg = reanchor.injectSteps?.[0]?.systemMessage?.systemMessage || "";
+    assert.match(reanchorMsg, /\[baby-agy:post-compaction\]/);
+    assert.match(reanchorMsg, /WIP_CHECKPOINT/);
+    assert.ok(reanchorMsg.includes("CRLF offset off by 1"));
+
+    // 4. Tick current step [ ] -> [x] in todo.md -> ephemeral wip_checkpoint.md auto-deleted!
+    const doneTodo = MINIMAL_TODO.replace("- [ ] T1", "- [x] T1");
+    fs.writeFileSync(path.join(repo, "todo.md"), doneTodo, "utf8");
+    handlePostToolUse(
+      {
+        ...base,
+        hookEventName: "PostToolUse",
+        toolCall: { id: "t-done", name: "write_file", args: { Path: path.join(repo, "todo.md") } }
+      },
+      env
+    );
+    assert.equal(fs.existsSync(wipPath), false, "wip_checkpoint.md must auto-delete when [x] is ticked");
+    assert.equal(getSidecarState({ repo }, env).wipCheckpoint, null);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 

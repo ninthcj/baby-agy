@@ -376,6 +376,34 @@
 
     .copy-btn:hover { text-decoration: underline; }
 
+    /* Ephemeral 95% WIP checkpoint banner (visible while active, auto-clears on [x]) */
+    .wip-banner {
+      padding: 6px 10px;
+      background: var(--amber-soft);
+      border-bottom: 1px solid var(--border);
+      border-left: 2px solid var(--amber);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .wip-banner-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font: 600 10.5px var(--sans);
+      color: var(--amber-fg);
+    }
+
+    .wip-banner-body {
+      font: 11px/1.45 var(--mono);
+      color: var(--ba-fg);
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 110px;
+      overflow-y: auto;
+    }
+
     /* omp-style Checklist */
     .checklist {
       display: flex;
@@ -949,6 +977,7 @@
       </div>
       <div class="progress-slim"><div id="stage-progress-fill" class="progress-slim-fill"></div></div>
       <div id="stage-subbar" class="subbar" hidden></div>
+      <div id="wip-banner" class="wip-banner" hidden></div>
       <div id="checklist" class="checklist"></div>
     </section>
 
@@ -1124,6 +1153,7 @@
         stageCounter: document.getElementById("stage-counter"),
         stageProgressFill: document.getElementById("stage-progress-fill"),
         stageSubbar: document.getElementById("stage-subbar"),
+        wipBanner: document.getElementById("wip-banner"),
         checklist: document.getElementById("checklist"),
         ledgerSection: document.getElementById("ledger-section"),
         ledgerCounter: document.getElementById("ledger-counter"),
@@ -1380,6 +1410,24 @@
           box.appendChild(code);
           box.appendChild(btn);
           ui.stageSubbar.appendChild(box);
+        }
+
+        // Ephemeral 95% WIP Checkpoint banner (auto-clears once [x] is ticked)
+        ui.wipBanner.replaceChildren();
+        if (data.wipCheckpoint && data.wipCheckpoint.text) {
+          ui.wipBanner.hidden = false;
+          const head = document.createElement("div");
+          head.className = "wip-banner-head";
+          const title = document.createElement("span");
+          title.textContent = "WIP Checkpoint (auto-clears on [x])";
+          head.appendChild(title);
+          const body = document.createElement("div");
+          body.className = "wip-banner-body";
+          body.textContent = data.wipCheckpoint.text;
+          ui.wipBanner.appendChild(head);
+          ui.wipBanner.appendChild(body);
+        } else {
+          ui.wipBanner.hidden = true;
         }
 
         // Checklist rows
