@@ -95,6 +95,17 @@ node ~/.gemini/config/plugins/baby-agy/cli/statusline.mjs
 
 ---
 
+## Recommended Companion Stack (Mechanism-Level Only)
+
+Running **Baby AGY** alongside these two mechanism-level plugins covers all three orthogonal holes in stock Antigravity 2.0 (discipline & memory + tool latency + telemetry & session control):
+
+| Plugin | Repository | What It Fixes in AGY |
+| :--- | :--- | :--- |
+| **`agy-fast`** | [INK-Q/agy-fast](https://github.com/INK-Q/agy-fast) | Batches search, symbol outlines, atomic multi-file edits (with inline `verify`), and concurrent checks into single calls — cutting AGY's cloud safety-review round-trip latency to `1/N`. Natively hooked by Baby AGY (both eager and lazy MCP modes). |
+| **`agy-powertools`** | [WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) | Adds missing harness observability and session control: live context window & KV-cache hit-rate telemetry, turn-level session branching (`branch-session`), token speed timeline, and compact stage UI. |
+
+---
+
 ## Testing
 
 Zero dependencies — runs in ~300 ms on Node.js >= 20:
