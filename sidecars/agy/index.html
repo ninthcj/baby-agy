@@ -932,6 +932,7 @@
           <span class="dot"></span>
           <span>Project</span>
         </button>
+        <button id="relay-btn" type="button" class="pill-btn" title="Same-model Relay (Draft by default; Shift+Click for Relay & Go). Opens a fresh session with exact model & pinned guardrails" hidden>Relay</button>
         <button id="handoff-btn" type="button" class="pill-btn" title="Copy compact handoff pack (todo.md, NEXT, verify cmd, git dirty, retrievable history) for a fresh session" hidden>Handoff</button>
         <button id="checkpoint-btn" type="button" class="pill-btn" title="Save a zero-pollution Git snapshot (no commit, no stash pollution) for 1-click rewind" hidden>Snapshot</button>
         <button id="pause-btn" type="button" class="pill-btn" title="Pause or resume Baby AGY guards for this repo without restarting" hidden>Pause</button>
@@ -942,6 +943,7 @@
           <div class="gauge-track"><div id="gauge-fill" class="gauge-fill"></div></div>
           <span id="gauge-text" class="gauge-text">-- / 6.0 KB</span>
         </div>
+        <span id="ctx-health-badge" class="status-badge" hidden></span>
         <span id="surface-badge" class="status-badge" hidden></span>
         <span id="status-badge" class="status-badge" hidden></span>
       </div>
@@ -1028,9 +1030,11 @@
     <!-- Ledger & Weekly Review Pane -->
     <div id="pane-ledger" class="panel-pane" hidden>
       <div class="switch-row">
-        <span class="switch-label">Opt-in AGY injection (OFF by default, zero bloat)</span>
+        <span class="switch-label">Switches (zero restart)</span>
+        <button id="pref-compact-btn" type="button" class="pill-btn active" title="Toggle >=80% natural-stop & heavy-tail compaction guidance">Compact: ON</button>
+        <button id="pref-relay-btn" type="button" class="pill-btn active" title="Toggle Sidecar same-model Relay & repo write lease">Relay: ON</button>
+        <button id="pref-note-btn" type="button" class="pill-btn" title="When ON, attach 3-5 line Pinned Guardrails across compaction & Relay">Guardrails: OFF</button>
         <button id="pref-ledger-btn" type="button" class="pill-btn" title="When ON, include recent ledger items on SessionStart / post-compaction">Ledger: OFF</button>
-        <button id="pref-note-btn" type="button" class="pill-btn" title="When ON, include local private note on SessionStart / post-compaction">Notes: OFF</button>
       </div>
 
       <div class="topbar">
@@ -1053,12 +1057,12 @@
         <summary>
           <span class="summary-left">
             <span class="caret">▶</span>
-            <span>Local Private Note (Untracked)</span>
+            <span>Pinned Guardrails / Private Note (Untracked)</span>
           </span>
           <span id="private-note-bytes" class="counter-pill">0 / 1024 B</span>
         </summary>
         <div class="section-body" style="display:flex;flex-direction:column;gap:6px;">
-          <textarea id="private-note-area" class="note-textarea" placeholder="Machine-local env notes, debug tips, or private reminders (never committed to Git)..."></textarea>
+          <textarea id="private-note-area" class="note-textarea" placeholder="3-5 lines of taste, hard bans, or risk appetite (e.g. minimal patch only, no extra abstractions) — survives compaction & Relay when Guardrails is ON..."></textarea>
           <div style="display:flex;justify-content:flex-end;">
             <button id="private-note-save" type="button" class="pill-btn active">Save Note</button>
           </div>
@@ -1133,12 +1137,14 @@
       const ui = {
         repoSelect: document.getElementById("repo-select"),
         modeBtn: document.getElementById("mode-btn"),
+        relayBtn: document.getElementById("relay-btn"),
         handoffBtn: document.getElementById("handoff-btn"),
         checkpointBtn: document.getElementById("checkpoint-btn"),
         pauseBtn: document.getElementById("pause-btn"),
         refreshBtn: document.getElementById("refresh-btn"),
         gaugeFill: document.getElementById("gauge-fill"),
         gaugeText: document.getElementById("gauge-text"),
+        ctxHealthBadge: document.getElementById("ctx-health-badge"),
         surfaceBadge: document.getElementById("surface-badge"),
         statusBadge: document.getElementById("status-badge"),
         toast: document.getElementById("toast"),
@@ -1296,11 +1302,36 @@
           ui.pauseBtn.textContent = data.ignored ? "Resume" : "Pause";
           ui.pauseBtn.classList.toggle("active", Boolean(data.ignored));
           ui.handoffBtn.hidden = !data.hasTodo;
+          const relayOn = data.prefs ? data.prefs.relayEnabled !== false : true;
+          ui.relayBtn.hidden = !data.hasTodo || !relayOn;
           ui.checkpointBtn.hidden = !data.hasGit;
+
+          // 0-token Context Fuel Gauge badge (visible to human only, zero LLM token tax)
+          const ch = data.contextHealth;
+          if (ch && ch.tokens > 0 && ch.ceilingTokens > 0) {
+            ui.ctxHealthBadge.hidden = false;
+            const usedK = Math.round(ch.tokens / 1000);
+            const ceilK = Math.round(ch.ceilingTokens / 1000);
+            const deadPct = Math.round((ch.deadRatio || 0) * 100);
+            const canaryStr = Array.isArray(ch.canaries) && ch.canaries.length > 0 ? ` · ⚠ ${ch.canaries[0]}` : "";
+            ui.ctxHealthBadge.textContent = `Ctx ${ch.percent}% (${usedK}/${ceilK}K)${canaryStr}`;
+            ui.ctxHealthBadge.className =
+              ch.status === "hard" || ch.status === "degraded"
+                ? "status-badge danger"
+                : ch.status === "soft"
+                  ? "status-badge warn"
+                  : "status-badge ok";
+            const cacheStr = ch.cacheRatio !== null ? `${Math.round(ch.cacheRatio * 100)}%` : "n/a";
+            ui.ctxHealthBadge.title = `Model: ${ch.model || "unknown"} | Ceiling: ${ceilK}K (${ch.ceilingSource}) | Dead noise: ${deadPct}% | KV Cache: ${cacheStr}${ch.coldCacheArbitrage ? " (COLD: zero extra relay tax)" : ""}`;
+          } else {
+            ui.ctxHealthBadge.hidden = true;
+          }
         } else {
           ui.pauseBtn.hidden = true;
+          ui.relayBtn.hidden = true;
           ui.handoffBtn.hidden = true;
           ui.checkpointBtn.hidden = true;
+          ui.ctxHealthBadge.hidden = true;
         }
         ui.pauseBanner.hidden = !data.ignored;
 
@@ -1880,6 +1911,42 @@
         }
       }
 
+      ui.relayBtn.addEventListener("click", async (ev) => {
+        const repoRoot = state.currentData?.repoRoot;
+        if (!repoRoot) return;
+        const mode = ev.shiftKey ? "start" : "draft";
+        const sourceConvId =
+          (window.sidecar && typeof window.sidecar.conversationId === "string" && window.sidecar.conversationId) ||
+          state.currentData?.bridgeActive?.conversationId ||
+          "";
+        try {
+          const res = await apiFetch("/api/relay/execute", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              repoRoot,
+              sourceConversationId: sourceConvId || null,
+              mode
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data?.ok) {
+            showToast(data?.error || "Relay unavailable; use Handoff copy");
+            return;
+          }
+          if (window.sidecar?.ui?.toggleConversation && data.newConversationId) {
+            try {
+              window.sidecar.ui.toggleConversation(data.newConversationId);
+            } catch {}
+          }
+          const modeLabel = data.mode === "start" ? "Relay & Go" : "Relay Draft";
+          const modelPart = data.modelRequested ? ` (${data.modelRequested})` : "";
+          showToast(`${modeLabel} created: ${data.title}${modelPart}`);
+        } catch (err) {
+          showToast(`Relay failed: ${err.message}`);
+        }
+      });
+
       ui.handoffBtn.addEventListener("click", async () => {
         const repoRoot = state.currentData?.repoRoot;
         if (!repoRoot) return;
@@ -1979,6 +2046,8 @@
         todoPane: document.getElementById("pane-todo"),
         ledgerPane: document.getElementById("pane-ledger"),
         historyPane: document.getElementById("pane-history"),
+        prefCompactBtn: document.getElementById("pref-compact-btn"),
+        prefRelayBtn: document.getElementById("pref-relay-btn"),
         prefLedgerBtn: document.getElementById("pref-ledger-btn"),
         prefNoteBtn: document.getElementById("pref-note-btn"),
         weekSelect: document.getElementById("week-select"),
@@ -2010,7 +2079,7 @@
         historyScope: "repo",
         historySearchTimer: null,
         ledgerCache: null,
-        prefs: { injectLedgerToAgent: false, injectPrivateNotesToAgent: false }
+        prefs: { injectLedgerToAgent: false, injectPrivateNotesToAgent: false, compactGuidance: true, relayEnabled: true }
       };
 
       syncScopeButtons();
@@ -2033,11 +2102,21 @@
 
       function renderPrefs(prefs) {
         agyExtra.prefs = prefs || agyExtra.prefs;
+        const onC = agyExtra.prefs.compactGuidance !== false;
+        const onR = agyExtra.prefs.relayEnabled !== false;
         const onL = Boolean(agyExtra.prefs.injectLedgerToAgent);
         const onN = Boolean(agyExtra.prefs.injectPrivateNotesToAgent);
+        if (tabEls.prefCompactBtn) {
+          tabEls.prefCompactBtn.textContent = onC ? "Compact: ON" : "Compact: OFF";
+          tabEls.prefCompactBtn.classList.toggle("active", onC);
+        }
+        if (tabEls.prefRelayBtn) {
+          tabEls.prefRelayBtn.textContent = onR ? "Relay: ON" : "Relay: OFF";
+          tabEls.prefRelayBtn.classList.toggle("active", onR);
+        }
         tabEls.prefLedgerBtn.textContent = onL ? "Ledger: ON" : "Ledger: OFF";
         tabEls.prefLedgerBtn.classList.toggle("active", onL);
-        tabEls.prefNoteBtn.textContent = onN ? "Notes: ON" : "Notes: OFF";
+        tabEls.prefNoteBtn.textContent = onN ? "Guardrails: ON" : "Guardrails: OFF";
         tabEls.prefNoteBtn.classList.toggle("active", onN);
       }
 
@@ -2343,6 +2422,33 @@
       tabEls.historySearchInput.addEventListener("input", () => {
         clearTimeout(agyExtra.historySearchTimer);
         agyExtra.historySearchTimer = setTimeout(() => loadHistoryList(), 180);
+      });
+      tabEls.prefCompactBtn.addEventListener("click", async () => {
+        const nextVal = agyExtra.prefs.compactGuidance === false;
+        const res = await apiFetch("/api/prefs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ compactGuidance: nextVal })
+        });
+        const data = await res.json();
+        if (data?.ok) {
+          renderPrefs(data.prefs);
+          showToast(data.prefs.compactGuidance ? "ON: >=80% natural-stop & heavy-tail compaction guidance enabled" : "OFF: compaction guidance silenced");
+        }
+      });
+      tabEls.prefRelayBtn.addEventListener("click", async () => {
+        const nextVal = agyExtra.prefs.relayEnabled === false;
+        const res = await apiFetch("/api/prefs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ relayEnabled: nextVal })
+        });
+        const data = await res.json();
+        if (data?.ok) {
+          renderPrefs(data.prefs);
+          pollState(true);
+          showToast(data.prefs.relayEnabled ? "ON: Sidecar same-model Relay & repo write lease enabled" : "OFF: Relay & write lease disabled");
+        }
       });
       tabEls.prefLedgerBtn.addEventListener("click", async () => {
         const res = await apiFetch("/api/prefs", {
