@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { handlePostToolUse, handlePreToolUse, handleSessionStart, handleStop } from "../lib/handlers.mjs";
 import { readWorkspaceBridge, recordActiveWorkspace } from "../lib/workspace-bridge.mjs";
 import {
@@ -131,7 +131,7 @@ test("active_workspace.json bridge records hooks, caps recentRepos at 10, and su
     assert.equal(autoState.selectionMode, "auto");
 
     // App window with hostUris=[repoA] stays pinned to repoA (prevents multi-window cross-talk!)
-    const windowState = getSidecarState({ hostUris: [`file://${repoA}`] }, env);
+    const windowState = getSidecarState({ hostUris: [pathToFileURL(repoA).href] }, env);
     assert.equal(windowState.ok, true);
     assert.equal(windowState.repoRoot, repoA);
     assert.equal(windowState.selectionMode, "window");
@@ -238,11 +238,20 @@ test("Domain doc read-only preview blocks path traversal, DENY_PATHS, and symlin
   fs.writeFileSync(path.join(repo, "docs/domains/auth.md"), "# Auth Domain\nToken rules.", "utf8");
   fs.writeFileSync(path.join(repo, ".lattice-archive/secret.md"), "DO NOT READ", "utf8");
   fs.writeFileSync(outsideFile, "TOP SECRET", "utf8");
-  fs.symlinkSync(outsideFile, path.join(repo, "docs/domains/escape.md"));
-  fs.symlinkSync(
-    path.join(repo, ".lattice-archive/secret.md"),
-    path.join(repo, "docs/domains/sneaky-deny.md")
-  );
+  let symlinksSupported = true;
+  try {
+    fs.symlinkSync(outsideFile, path.join(repo, "docs/domains/escape.md"));
+    fs.symlinkSync(
+      path.join(repo, ".lattice-archive/secret.md"),
+      path.join(repo, "docs/domains/sneaky-deny.md")
+    );
+  } catch (err) {
+    if (process.platform === "win32" && err?.code === "EPERM") {
+      symlinksSupported = false;
+    } else {
+      throw err;
+    }
+  }
 
   try {
     // Allowed domain doc -> 200 OK
@@ -265,15 +274,17 @@ test("Domain doc read-only preview blocks path traversal, DENY_PATHS, and symlin
     assert.equal(denyHit.ok, false);
     assert.equal(denyHit.status, 403);
 
-    // Symlink escaping repoRoot -> 403
-    const symEscape = readDomainDocPreview({ repoRoot: repo, docPath: "docs/domains/escape.md" });
-    assert.equal(symEscape.ok, false);
-    assert.equal(symEscape.status, 403);
+    if (symlinksSupported) {
+      // Symlink escaping repoRoot -> 403
+      const symEscape = readDomainDocPreview({ repoRoot: repo, docPath: "docs/domains/escape.md" });
+      assert.equal(symEscape.ok, false);
+      assert.equal(symEscape.status, 403);
 
-    // Symlink pointing into DENY_PATHS -> 403
-    const symDeny = readDomainDocPreview({ repoRoot: repo, docPath: "docs/domains/sneaky-deny.md" });
-    assert.equal(symDeny.ok, false);
-    assert.equal(symDeny.status, 403);
+      // Symlink pointing into DENY_PATHS -> 403
+      const symDeny = readDomainDocPreview({ repoRoot: repo, docPath: "docs/domains/sneaky-deny.md" });
+      assert.equal(symDeny.ok, false);
+      assert.equal(symDeny.status, 403);
+    }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -507,10 +518,7 @@ test("strictWindow isolates unbound project windows and index.html enforces WCAG
     const globalFallback = getSidecarState({ strictWindow: false, hostUris: [] }, env);
     assert.equal(globalFallback.repoRoot, repo);
 
-    const html = fs.readFileSync(
-      path.resolve(path.dirname(new URL(import.meta.url).pathname), "../sidecars/agy/index.html"),
-      "utf8"
-    );
+    const html = fs.readFileSync(path.join(PLUGIN_ROOT, "sidecars/agy/index.html"), "utf8");
     assert.equal(html.includes("--muted-foreground"), false);
     assert.ok(html.includes("--ba-muted: color-mix(in srgb, var(--fg) 68%, var(--bg));"));
     assert.ok(html.includes('id="mode-btn"'));

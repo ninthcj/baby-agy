@@ -458,8 +458,8 @@ test("gitGuard blocks destructive git/shell commands across run_command & agy-fa
       "rm -rf .",
       'rm -rf "."',
       'rm -rf "/"',
-      `rm -rf "${repo}"`,
-      `rm -rf ${repo}`,
+      `rm -rf "${repo.split(path.sep).join("/")}"`,
+      `rm -rf ${repo.split(path.sep).join("/")}`,
       'bash -c "git reset --hard"',
       "git status && git clean -fdx"
     ];
