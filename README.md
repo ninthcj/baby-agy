@@ -29,7 +29,7 @@ Google Antigravity ships strong models wrapped in one of the most frustratingly 
 | Task states | Loose prose | Multi-state | **Four-state checklist** (`[ ]` / `[~]` WIP / `[x]` / `[-]` dropped so dead plans never resurrect) |
 | Context boundary firewall | None | Scoped reads | **`DENY_PATHS` hard block** + `ACTIVE_DOMAINS` lazy doc gate |
 | Session handoff | `sidecar_sdk` hardcodes `--model flash` | `/handoff` | **1-click Copy Handoff Pack** in Sidecar (no model downgrade) |
-| Ceremonial fluff suppression | Spams steps/artifacts/cards | Clean | **1.3 KB `rules/AGENTS.md`** suppresses fluff at the root |
+| Ceremonial fluff suppression | Spams steps/artifacts/cards | Clean | **< 1 KB `rules/AGENTS.md`** suppresses fluff at the root |
 
 ---
 
