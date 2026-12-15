@@ -499,6 +499,81 @@ test("Ephemeral 95% WIP checkpoint: 1-shot flush guard, Sidecar/Handoff/POST_COM
   }
 });
 
+test("Ghost stop auto-recovery: kicks thought-only whitespace reply once, never kicks canceled or normal replies", async () => {
+  const { handleStop } = await import("../lib/handlers.mjs");
+  const tmp = makeTempDir("baby-agy-ghost-stop-");
+  const repo = path.join(tmp, "repo");
+  const artDir = path.join(tmp, "art");
+  const env = { BABY_AGY_BRIDGE_PATH: path.join(tmp, "bridge.json") };
+
+  try {
+    fs.mkdirSync(path.join(repo, ".git"), { recursive: true });
+    fs.mkdirSync(artDir, { recursive: true });
+    fs.writeFileSync(path.join(repo, "todo.md"), MINIMAL_TODO, "utf8");
+    const transcriptPath = path.join(artDir, "transcript.jsonl");
+    const base = {
+      conversationId: "conv-ghost-stop",
+      workspacePaths: [repo],
+      cwd: repo,
+      artifactDirectoryPath: artDir,
+      transcriptPath,
+      terminationReason: "NO_TOOL_CALL"
+    };
+
+    handleSessionStart({ ...base, hookEventName: "SessionStart" }, env);
+
+    // 1. Thought-only ghost stop (status DONE, output_tokens > 0, content "\n") -> auto-continue ONCE
+    fs.writeFileSync(
+      transcriptPath,
+      [
+        JSON.stringify({ step_index: 1, type: "USER_INPUT", content: "Explain step 2 plan" }),
+        JSON.stringify({
+          step_index: 2,
+          type: "PLANNER_RESPONSE",
+          status: "DONE",
+          output_tokens: 3764,
+          content: "\n"
+        })
+      ].join("\n") + "\n",
+      "utf8"
+    );
+    const kicked = handleStop({ ...base, hookEventName: "Stop", continuationActive: false }, env);
+    assert.equal(kicked.decision, "continue");
+    assert.match(kicked.reason, /\[baby-agy:empty-reply\]/);
+
+    // 2. continuationActive: true -> MUST allow (hard anti-loop)
+    assert.equal(
+      handleStop({ ...base, hookEventName: "Stop", continuationActive: true }, env).decision,
+      "allow"
+    );
+
+    // Reset turn via new invocationNum === 0
+    handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 0 }, env);
+
+    // 3. User-canceled empty step (status: "CANCELED") -> MUST allow (never override user cancel)
+    fs.appendFileSync(
+      transcriptPath,
+      JSON.stringify({ step_index: 3, type: "PLANNER_RESPONSE", status: "CANCELED", output_tokens: 1200, content: "" }) + "\n"
+    );
+    assert.equal(
+      handleStop({ ...base, hookEventName: "Stop", continuationActive: false }, env).decision,
+      "allow"
+    );
+
+    // 4. Normal non-empty reply -> MUST allow (0 interference)
+    fs.appendFileSync(
+      transcriptPath,
+      JSON.stringify({ step_index: 4, type: "PLANNER_RESPONSE", status: "DONE", output_tokens: 800, content: "Here is the plan." }) + "\n"
+    );
+    assert.equal(
+      handleStop({ ...base, hookEventName: "Stop", continuationActive: false }, env).decision,
+      "allow"
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("POST_COMPACTION catches real CHECKPOINT even when its summary quotes [baby-agy: sentinel, and detects context cliff fallback", () => {
   const repo = makeTempDir("baby-agy-ckpt-sentinel-");
   fs.mkdirSync(path.join(repo, ".git"));
