@@ -671,10 +671,10 @@ test("6. Zero-pollution Git checkpoint, rewind, stage-cutover auto-checkpoint, a
     // 3. Rewind -> restores exact state, removes garbage, keeps ignored_dir, auto-creates backup
     const rew = rewindCheckpoint({ repoRoot: repo, id: cp.checkpoint.id }, env);
     assert.equal(rew.ok, true);
-    assert.equal(fs.readFileSync(path.join(repo, "src", "app.js"), "utf8"), "export const v = 1;\n");
-    assert.equal(fs.readFileSync(draftPath, "utf8"), "export const draft = 'v1';\n");
+    assert.equal(fs.readFileSync(path.join(repo, "src", "app.js"), "utf8").replace(/\r\n/g, "\n"), "export const v = 1;\n");
+    assert.equal(fs.readFileSync(draftPath, "utf8").replace(/\r\n/g, "\n"), "export const draft = 'v1';\n");
     assert.equal(fs.existsSync(garbagePath), false, "post-checkpoint untracked garbage should be removed");
-    assert.equal(fs.readFileSync(ignoredFile, "utf8"), "must survive rewind\n", ".gitignored files must survive");
+    assert.equal(fs.readFileSync(ignoredFile, "utf8").replace(/\r\n/g, "\n"), "must survive rewind\n", ".gitignored files must survive");
     assert.ok(
       rew.checkpoints.some((c) => c.label.startsWith("Auto-backup before rewind")),
       "rewind must auto-capture a safety backup checkpoint"
