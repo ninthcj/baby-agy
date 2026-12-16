@@ -97,10 +97,18 @@ export function renderStatusLine(payload = {}, env = process.env) {
   );
 
   const sep = ansi("90", " │ ", color);
+  const effectivePct =
+    usedPct !== null
+      ? usedPct
+      : typeof state.contextUsage?.percent === "number" && state.contextUsage.tokens > 0
+        ? state.contextUsage.percent
+        : null;
   const tailParts = [];
-  if (usedPct !== null) {
-    const pctColor = usedPct >= 85 ? "31" : usedPct >= 65 ? "33" : "36";
-    tailParts.push(ansi(pctColor, `ctx ${usedPct}%`, color));
+  if (effectivePct !== null) {
+    const pctColor = effectivePct >= 85 ? "31" : effectivePct >= 65 ? "33" : "36";
+    const compactCue =
+      effectivePct >= 65 && state.statusBadge?.kind === "milestone_done" ? " · /compact OK" : "";
+    tailParts.push(ansi(pctColor, `ctx ${effectivePct}%${compactCue}`, color));
   }
   if (model && cols >= 100) {
     tailParts.push(ansi("90", truncate(model, 24), color));

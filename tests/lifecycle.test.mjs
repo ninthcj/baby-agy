@@ -215,7 +215,8 @@ test("MILESTONE_DONE: checking [ ] -> [x] in todo.md triggers immediate one-shot
     assert.match(msg, /milestone-transition/);
     assert.match(msg, /S0\.1/);
     assert.match(msg, /S0\.2/);
-    assert.match(msg, /\/compact/);
+    assert.match(msg, /\(saved\)/);
+    assert.ok(!msg.includes("/compact"), "model-side milestone-transition must not spam /compact");
 
     // Next invocation in same turn -> strictly {} (already consumed, zero spam)
     const afterConsumedSameTurn = handlePreInvocation({

@@ -687,10 +687,10 @@ test("POST_COMPACTION catches real CHECKPOINT even when its summary quotes [baby
       {}
     );
 
-    // Later: context climbs to 450K and drops to 40K WITHOUT an explicit CHECKPOINT type -> ctx-drop fallback catches it!
+    // Later: context climbs to 380K (~73%, below lookahead floor) and drops to 40K WITHOUT an explicit CHECKPOINT -> ctx-drop fallback catches it!
     fs.appendFileSync(
       transcriptPath,
-      JSON.stringify({ step_index: 2500, type: "PLANNER_RESPONSE", input_tokens: 5000, cache_read_tokens: 445000 }) + "\n"
+      JSON.stringify({ step_index: 2500, type: "PLANNER_RESPONSE", input_tokens: 5000, cache_read_tokens: 375000 }) + "\n"
     );
     assert.deepEqual(
       handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 1, initialNumSteps: 2501 }, env),

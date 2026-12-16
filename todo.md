@@ -15,9 +15,8 @@
 ## Ledger
 - [x] **S1**: Fix post-compaction `ctx-drop` double-fire epoch bug in `lib/transcript.mjs` (`docs/domains/transcript-and-compaction.md`)
 <!-- OVERWRITE ZONE -->
-## S5 (Top-Harness Guardrails: Unverified-Tick, Test-Ratchet, Doom-Loop & Ruff Fast-Probe — Complete)
-- **ACTIVE_DOMAINS:** `hooks-and-state`
-- [x] `S5.1` Create `lib/ratchet.mjs` (`checkUnverifiedTodoTick`, `checkTestRatchet`, `recordFailureForDoomLoop`, `recordFileHashForOscillation`) and add turn fields in `lib/state.mjs`
-- [x] `S5.2` Upgrade `lib/syntax-check.mjs` to use `ruff check --no-fix --select E9,F821,F822,F823,F811` (~15ms) for `.py` files with silent fallback to `python3 ast.parse`
-- [x] `S5.3` Wire `lib/ratchet.mjs` into `lib/handlers.mjs` (`PreToolUse` unverified-tick & test-ratchet, `PostToolUse` verification/failure/hash tracking, `PreInvocation` 1-shot `[baby-agy:doom-loop]`)
-- [x] `S5.4` Add tests in `tests/ratchet.test.mjs`, align `tests/lifecycle.test.mjs`, verify `node --test` (59/59 pass), archive docs, and push to GitHub
+## S6 (Adaptive Dual-Mode Timing: Auto Lookahead/Ceiling + Manual Golden-Window HUD — Complete)
+- **ACTIVE_DOMAINS:** `transcript-and-compaction`, `hooks-and-state`
+- [x] `S6.1` Upgrade `lib/state.mjs` and `lib/transcript.mjs` (`BABY_AGY_PRE_COMPACT_MODE=auto|manual|off`, 3-step lookahead, empirical ceiling calibration, epoch-scoped doom-loop state, `editOpsSinceTodo`)
+- [x] `S6.2` Wire human-side `contextUsage` & `>=65%` golden `/compact` window into `lib/handlers.mjs`, `lib/surface.mjs`, `lib/workspace-bridge.mjs`, `lib/sidecar-service.mjs`, `cli/statusline.mjs`; add `mid-run-nudge` 2-op + priority gating
+- [x] `S6.3` Add tests in `tests/timing.test.mjs`, align existing tests, run `node --test` (63/63 pass), archive docs, and push to GitHub

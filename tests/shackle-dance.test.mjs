@@ -791,7 +791,8 @@ test("6. Zero-pollution Git checkpoint, rewind, stage-cutover auto-checkpoint, a
 test("7. syntaxOnEdit catches broken JS/JSON on next PreInvocation (1-shot) and skips JSONC", () => {
   const tmp = makeTempDir("baby-agy-syntax-");
   try {
-    const { repo, art, env } = initFakeRepo(tmp);
+    const { repo, art, env: baseEnv } = initFakeRepo(tmp);
+    const env = { ...baseEnv, BABY_AGY_MID_RUN_NUDGE_FILES: "0" };
     const base = {
       conversationId: "conv-syntax",
       workspacePaths: [repo],
