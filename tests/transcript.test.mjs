@@ -710,7 +710,7 @@ test("POST_COMPACTION catches real CHECKPOINT even when its summary quotes [baby
   }
 });
 
-test("Verbatim User Spine captures substantive directives, filters noise, collapses near-dups, and survives compaction", () => {
+test("Verbatim User Spine faithfully captures all non-slash directives (including short Chinese constraints), collapses near-dups, and survives compaction", () => {
   const repo = makeTempDir("baby-agy-user-spine-");
   fs.mkdirSync(path.join(repo, ".git"));
   fs.writeFileSync(path.join(repo, "todo.md"), MINIMAL_TODO, "utf8");
@@ -729,22 +729,24 @@ test("Verbatim User Spine captures substantive directives, filters noise, collap
   try {
     handleSessionStart({ ...base, hookEventName: "SessionStart" }, env);
 
-    // Append mix of substantive directives, short acks, slash commands, and near-duplicate follow-up
+    // Append mix of short high-signal directives, slash commands, and near-duplicate follow-up
     const entries = [
       {
         step_index: 1,
         type: "USER_INPUT",
         content: "<USER_REQUEST>\n底座拆干净，不要留旧兼容分支，否则模型会被误导\n</USER_REQUEST>\n<ADDITIONAL_METADATA>ts</ADDITIONAL_METADATA>"
       },
-      { step_index: 2, type: "USER_INPUT", content: "<USER_REQUEST>\n继续\n</USER_REQUEST>" },
-      { step_index: 3, type: "USER_INPUT", content: "<USER_REQUEST>\n/compact\n</USER_REQUEST>" },
+      { step_index: 2, type: "USER_INPUT", content: "<USER_REQUEST>\n/compact\n</USER_REQUEST>" },
       {
-        step_index: 4,
+        step_index: 3,
         type: "USER_INPUT",
         content: "<USER_REQUEST>\n不需要的底座都拆干净，不要留旧兼容分支，否则模型会被误导，先核对现状\n</USER_REQUEST>"
       },
+      { step_index: 4, type: "USER_INPUT", content: "<USER_REQUEST>\n先停下\n</USER_REQUEST>" },
+      { step_index: 5, type: "USER_INPUT", content: "<USER_REQUEST>\n加上zh吧，开始\n</USER_REQUEST>" },
+      { step_index: 6, type: "USER_INPUT", content: "<USER_REQUEST>\nA然后B\n</USER_REQUEST>" },
       {
-        step_index: 5,
+        step_index: 7,
         type: "USER_INPUT",
         content: "<USER_REQUEST>\n必须保证零缓存损耗，不要在平时稳态轮次注入任何冗余提示\n</USER_REQUEST>"
       }
@@ -753,25 +755,27 @@ test("Verbatim User Spine captures substantive directives, filters noise, collap
 
     // Idle PreInvocation silently captures directives in O(1) without injecting anything (0 cache bust!)
     assert.deepEqual(
-      handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 0, initialNumSteps: 6 }, env),
+      handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 0, initialNumSteps: 8 }, env),
       {}
     );
 
     // Compaction occurs -> injects USER_INTENT_SPINE verbatim alongside todo.md
     fs.appendFileSync(
       transcriptPath,
-      JSON.stringify({ step_index: 7, type: "CHECKPOINT", created_at: "2026-12-16T10:00:00Z", content: "Compacted" }) + "\n"
+      JSON.stringify({ step_index: 9, type: "CHECKPOINT", created_at: "2026-12-16T10:00:00Z", content: "Compacted" }) + "\n"
     );
     const reanchor = handlePreInvocation(
-      { ...base, hookEventName: "PreInvocation", invocationNum: 0, initialNumSteps: 8 },
+      { ...base, hookEventName: "PreInvocation", invocationNum: 0, initialNumSteps: 10 },
       env
     );
     const msg = reanchor.injectSteps?.[0]?.systemMessage?.systemMessage || "";
     assert.match(msg, /USER_INTENT_SPINE/);
     assert.ok(msg.includes("不需要的底座都拆干净"), "keeps fresher near-duplicate directive");
     assert.ok(!msg.includes("[step 1] 底座拆干净"), "collapses superseded near-duplicate");
+    assert.ok(msg.includes("[step 4] 先停下"), "preserves 3-char critical directive");
+    assert.ok(msg.includes("[step 5] 加上zh吧，开始"), "preserves 8-char scope directive");
+    assert.ok(msg.includes("[step 6] A然后B"), "preserves 4-char sequencing choice");
     assert.ok(msg.includes("必须保证零缓存损耗"), "keeps distinct directive");
-    assert.ok(!msg.includes("\n- [step 2]"), "filters short ack");
     assert.ok(!msg.includes("/compact"), "filters slash commands");
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
