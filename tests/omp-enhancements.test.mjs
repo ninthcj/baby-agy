@@ -149,7 +149,7 @@ test("enforceSeenLines blocks editing existing unread business files, allows aft
       env
     );
 
-    // 5. Trigger POST_COMPACTION -> clears seenFiles AND folds FILES: (RW)/(R) into compaction header!
+    // 5. Trigger POST_COMPACTION -> clears seenFiles AND folds only modified FILES: (RW)/(W), omitting read-only (R)!
     fs.appendFileSync(
       transcriptPath,
       JSON.stringify({ step_index: 12, type: "CHECKPOINT", content: "summary" }) + "\n"
@@ -161,7 +161,7 @@ test("enforceSeenLines blocks editing existing unread business files, allows aft
     const compactMsg = compactRes.injectSteps?.[0]?.systemMessage?.systemMessage || "";
     assert.match(compactMsg, /post-compaction/);
     assert.match(compactMsg, /FILES:.*\(RW\)\s+src\/auth\.js/);
-    assert.match(compactMsg, /\(R\)\s+src\/token\.js/);
+    assert.equal(compactMsg.includes("(R)"), false, "read-only (R) files must not pollute post-compaction header");
 
     // Clear post-compaction-sync by updating todo.md
     const syncTodo = handlePreToolUse(

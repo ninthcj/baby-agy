@@ -15,7 +15,13 @@
 ## Ledger
 - [x] **S1**: Fix post-compaction `ctx-drop` double-fire epoch bug in `lib/transcript.mjs` (`docs/domains/transcript-and-compaction.md`)
 <!-- OVERWRITE ZONE -->
-## S7 (Eliminate Magic Numbers & Annotate Remaining Bounds — Complete)
-- **ACTIVE_DOMAINS:** `transcript-and-compaction`, `hooks-and-state`
-- [x] `S7.1` Replace `0.78`/`0.95` lookahead magic ratios with physical ceiling inequality (`tokens >= resetThreshold && tokens + maxRecentDelta >= contextWindow`), derive `MAX_USER_SPINE_BYTES = Math.floor(MAX_TODO_BYTES / 4)`, replace `0.7`/`6` bigram magic thresholds with exact containment in `lib/transcript.mjs`, and annotate remaining caps in `lib/{transcript,ratchet,doc-sync}.mjs`
-- [x] `S7.2` Strengthen `tests/timing.test.mjs` & align `tests/transcript.test.mjs`, verify `node --test` (63/63 pass), update docs, and push to GitHub
+## S9 (Model-Facing Attention Hygiene & Zero-Noise Projection)
+- **ACTIVE_DOMAINS:** `hooks-and-state`, `transcript-and-compaction`
+### STAGE_RULES
+- Never mutate `todo.md` on disk — all folding/stripping applies strictly to model-facing projections
+- Keep `USER_INTENT_SPINE` verbatim and never drop `[-]` dropped items or active `[ ]`/`[~]` items
+- Verify all existing + new attention-hygiene tests pass (`node --test`)
+- [x] `S9.1` Upgrade `compactTodoForModel(content, parsed)` in `lib/handlers.mjs` to fold inactive `DOMAIN ROUTER` rows, completed `Ledger [x]` stages, older completed `[x]` checklist items, and header-duplicated directives/HTML zone markers
+- [x] `S9.2` Clear resolved `[verify-fail]` entries after passing verification & scope `buildRetrievableTranscriptIndex` in `lib/transcript.mjs` to post-last-compaction unresolved failures + last response
+- [x] `S9.3` Omit read-only `(R)` from `formatSessionFilesFold` (and skip `FILES:` when `GIT_DIFF_STAT` already covers edits) and tighten `pre-compact` / `post-compaction` / `rules/AGENTS.md` prose to telegraphic imperatives
+- [x] `S9.4` Update tests & domain docs (`docs/domains/{hooks-and-state,transcript-and-compaction}.md`), verify `node --test` all pass (69/69 pass)

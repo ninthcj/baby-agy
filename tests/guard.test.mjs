@@ -179,7 +179,28 @@ test("IMMUTABLE ZONE physical lock + 6 KB cap + run_command overwrite protection
     assert.equal(editRule.decision, "deny");
     assert.match(editRule.reason, /immutable-lock/);
 
-    // 2. Checking ledger [ ] -> [x] + appending artifact pointer -> ALLOW
+    // 2. Checking ledger [ ] -> [x] while OVERWRITE ZONE still has unfinished [ ] -> DENY (premature-ledger-tick)
+    const prematureLedger = handlePreToolUse({
+      ...basePayload,
+      toolCall: {
+        id: "t2-premature",
+        name: "edit_file",
+        args: {
+          Path: todoPath,
+          Target: "- [ ] **S1**：鉴权实现",
+          Replacement: "- [x] **S1**：鉴权实现（`src/auth/`, `npm test` 12/12）"
+        }
+      }
+    });
+    assert.equal(prematureLedger.decision, "deny");
+    assert.match(prematureLedger.reason, /premature-ledger-tick/);
+
+    // Once OVERWRITE ZONE items are all [x], checking ledger [ ] -> [x] + pointer -> ALLOW
+    const completedStage = initial
+      .replace("- [ ] `S1.1` 登录校验", "- [x] `S1.1` 登录校验")
+      .replace("- [ ] `S1.2` 令牌刷新", "- [x] `S1.2` 令牌刷新");
+    fs.writeFileSync(todoPath, completedStage, "utf8");
+
     const checkLedger = handlePreToolUse({
       ...basePayload,
       toolCall: {
@@ -209,9 +230,9 @@ test("IMMUTABLE ZONE physical lock + 6 KB cap + run_command overwrite protection
     });
     assert.equal(uncheckLedger.decision, "deny");
 
-    // 4. Overwriting OVERWRITE ZONE completely -> ALLOW
-    const nextStage = initial.replace(
-      "- [ ] `S1.1` 登录校验\n- [ ] `S1.2` 令牌刷新",
+    // 4. Overwriting OVERWRITE ZONE completely after current stage completes -> ALLOW
+    const nextStage = completedStage.replace(
+      "- [x] `S1.1` 登录校验\n- [x] `S1.2` 令牌刷新",
       "- [ ] `S2.1` 计费账单"
     );
     const overwriteStage = handlePreToolUse({
@@ -223,6 +244,9 @@ test("IMMUTABLE ZONE physical lock + 6 KB cap + run_command overwrite protection
       }
     });
     assert.deepEqual(overwriteStage, { decision: "allow" });
+
+    // Restore unfinished stage for remaining IMMUTABLE ZONE mutation checks
+    fs.writeFileSync(todoPath, initial, "utf8");
 
     // 5. Exceeding 6144 bytes -> DENY
     const bloated = makeBaseTodo("\n" + "x".repeat(6200));
@@ -272,7 +296,8 @@ test("IMMUTABLE ZONE physical lock + 6 KB cap + run_command overwrite protection
     });
     assert.deepEqual(appendRouterRow, { decision: "allow" });
 
-    // Append new DOMAIN ROUTER row + check off Ledger in the same edit -> ALLOW
+    // Append new DOMAIN ROUTER row + check off Ledger in the same edit (after stage items cleared) -> ALLOW
+    fs.writeFileSync(todoPath, completedStage, "utf8");
     const appendRouterAndLedger = handlePreToolUse({
       ...basePayload,
       toolCall: {
@@ -296,6 +321,7 @@ test("IMMUTABLE ZONE physical lock + 6 KB cap + run_command overwrite protection
       }
     });
     assert.deepEqual(appendRouterAndLedger, { decision: "allow" });
+    fs.writeFileSync(todoPath, initial, "utf8");
 
     // Modifying existing DOMAIN ROUTER row -> DENY
     const editRouterRow = handlePreToolUse({

@@ -85,7 +85,7 @@ test("POST_COMPACTION detects compaction once, ignores idle turns, and avoids se
     }, env);
     const msg = compacted.injectSteps?.[0]?.systemMessage?.systemMessage || "";
     assert.match(msg, /post-compaction/);
-    assert.match(msg, /Never trust compaction summary details/);
+    assert.match(msg, /Ground truth below overrides compaction summary/);
     assert.match(msg, /# Anchor/);
 
     // Simulate AGY writing our own injected message into transcript -> MUST NOT self-trigger!
@@ -335,8 +335,8 @@ test("Pre-compaction 90% alert fires once at >=90% of 512K (input_tokens + cache
     assert.match(alertMsg, /\[baby-agy:pre-compact\]/);
     assert.match(alertMsg, /90%/);
     assert.match(alertMsg, /wip_checkpoint\.md/);
-    assert.match(alertMsg, /ONLY the live mental checkpoint of the CURRENT step/);
-    assert.match(alertMsg, /keeps todo\.md <=6KB clean/);
+    assert.match(alertMsg, /Save 3-5 lines of live WIP state/);
+    assert.match(alertMsg, /no file lists/);
 
     // Next step at 97% (496K) -> deduped, strictly {} (no spam!)
     fs.appendFileSync(
@@ -612,7 +612,7 @@ test("POST_COMPACTION catches real CHECKPOINT even when its summary quotes [baby
     );
     const ckptMsg = ckptRes.injectSteps?.[0]?.systemMessage?.systemMessage || "";
     assert.match(ckptMsg, /post-compaction/);
-    assert.match(ckptMsg, /reconcile and update todo\.md/);
+    assert.match(ckptMsg, /Sync todo\.md/);
 
     // Next normal step drops from 513K -> 34K right after CHECKPOINT (within 4 steps) -> deduped, no double fire!
     fs.appendFileSync(

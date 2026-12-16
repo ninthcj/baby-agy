@@ -26,12 +26,16 @@ description: Bootstrap and maintain a dual-zone todo.md (<=6KB) page table + doc
 ## S0 (<stage title>)
 - **ACTIVE_DOMAINS:** `<d>`
 - **ACTIVE_PLAN:** `none`
+- **DENY_PATHS:** `<optional stage-only forbidden paths>`
+- **VERIFY_CMD:** `<optional stage-specific acceptance command>`
+### STAGE_RULES
+- <stage-local anti-shortcutting guardrail; append-only within stage, replaced on cutover>
 - [ ] `S0.1` <atomic verifiable deliverable>
 ```
 
 3. Confirm `todo.md` is <= 6 KB, then start the first `- [ ]` item.
 
 ## 2. Plan-First Execution & Stage Cutover
-1. **Freeze checklist before coding**: For complex stages, put multi-wave design, subtask specs, and ruled-out `[-]` paths in `docs/plans/<stage>.md` and point `ACTIVE_PLAN` to it so `todo.md` stays <= 5 KB. List atomic `[ ]` items in `OVERWRITE ZONE` (1 `[ ]` = 1 verifiable deliverable; never bundle multiple modules into one tick or mark half-done work `[x]`).
+1. **Freeze checklist & stage guardrails before coding**: For complex stages, put multi-wave design, subtask specs, and ruled-out `[-]` paths in `docs/plans/<stage>.md` and point `ACTIVE_PLAN` to it so `todo.md` stays <= 5 KB. Put 2–5 short anti-shortcutting caveats in `STAGE_RULES` (plus stage-specific `VERIFY_CMD` / `DENY_PATHS` when needed) and list atomic `[ ]` items in `OVERWRITE ZONE` (1 `[ ]` = 1 verifiable deliverable; never bundle multiple modules into one tick or mark half-done work `[x]`). Within an unfinished stage, `STAGE_RULES`, stage `DENY_PATHS`, and `[ ]` text are append-only (no silent deletion or weakening; dropping an item requires `[-]` + explicit reason; `Ledger` cannot tick `[x]` until all `[ ]`/`[~]` items clear).
 2. **Verify & sync**: After code edits, run `VERIFY_CMD`, sync changed contracts to the owned `docs/domains/<d>.md` (and update `ACTIVE_PLAN` if plan changed; for a new domain, create its doc first, then append one row to the tail of `DOMAIN ROUTER`).
 3. **Update `todo.md` & isolate old plans**: Mark active work `[~]` (highest `NEXT` priority), explicitly rejected approaches `[-]` (prevents resurrecting dead plans after compaction), and verified items `[x]`. Once all `[ ]`/`[~]` items in the stage are cleared, tick `[ ] -> [x]` + artifact pointer in `Ledger`, move finished `ACTIVE_PLAN` into `docs/plans/archive/` (physically isolated by `DENY_PATHS`), and **replace the entire `OVERWRITE ZONE`** for the next stage.
