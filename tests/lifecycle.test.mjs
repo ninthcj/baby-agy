@@ -151,7 +151,7 @@ test("MILESTONE_DONE: checking [ ] -> [x] in todo.md triggers immediate one-shot
     handleSessionStart({ ...base, hookEventName: "SessionStart" }, env);
     handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 0 }, env);
 
-    // Edit business code + check off S0.1 in todo.md
+    // Edit business code + run VERIFY_CMD (`node --test`) + check off S0.1 in todo.md
     handlePostToolUse({
       ...base,
       hookEventName: "PostToolUse",
@@ -159,6 +159,15 @@ test("MILESTONE_DONE: checking [ ] -> [x] in todo.md triggers immediate one-shot
         id: "t1",
         name: "write_file",
         args: { Path: path.join(repo, "src/state.mjs"), Content: "export const ok = true;" }
+      }
+    }, env);
+    handlePostToolUse({
+      ...base,
+      hookEventName: "PostToolUse",
+      toolCall: {
+        id: "t1-verify",
+        name: "run_command",
+        args: { CommandLine: "node --test" }
       }
     }, env);
 
