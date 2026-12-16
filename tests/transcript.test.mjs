@@ -85,7 +85,7 @@ test("POST_COMPACTION detects compaction once, ignores idle turns, and avoids se
     }, env);
     const msg = compacted.injectSteps?.[0]?.systemMessage?.systemMessage || "";
     assert.match(msg, /post-compaction/);
-    assert.match(msg, /Never trust summary details/);
+    assert.match(msg, /Never trust compaction summary details/);
     assert.match(msg, /# Anchor/);
 
     // Simulate AGY writing our own injected message into transcript -> MUST NOT self-trigger!
@@ -293,15 +293,15 @@ test("POST_COMPACTION deduplicates paired steps-reset + CONTEXT_SUMMARY from a s
   }
 });
 
-test("Pre-compaction 95% alert fires once at >=95% of 512K (input_tokens + cache_read_tokens) and resets after compaction", () => {
-  const repo = makeTempDir("baby-agy-95pct-");
+test("Pre-compaction 90% alert fires once at >=90% of 512K (input_tokens + cache_read_tokens) and resets after compaction", () => {
+  const repo = makeTempDir("baby-agy-90pct-");
   fs.mkdirSync(path.join(repo, ".git"));
   fs.writeFileSync(path.join(repo, "todo.md"), MINIMAL_TODO, "utf8");
   const transcriptPath = path.join(repo, "tr.jsonl");
   fs.writeFileSync(transcriptPath, "", "utf8");
 
   const base = {
-    conversationId: "conv-95",
+    conversationId: "conv-90",
     workspacePaths: [repo],
     cwd: repo,
     transcriptPath,
@@ -322,23 +322,23 @@ test("Pre-compaction 95% alert fires once at >=95% of 512K (input_tokens + cache
       {}
     );
 
-    // 95%+ (487K total = 2,500 uncached + 484,500 cache_read) -> triggers pre-compact-95 ONCE!
+    // 90%+ (462K total = 2,000 uncached + 460,000 cache_read) -> triggers pre-compact ONCE!
     fs.appendFileSync(
       transcriptPath,
-      JSON.stringify({ step_index: 12, type: "PLANNER_RESPONSE", input_tokens: 2500, cache_read_tokens: 484500 }) + "\n"
+      JSON.stringify({ step_index: 12, type: "PLANNER_RESPONSE", input_tokens: 2000, cache_read_tokens: 460000 }) + "\n"
     );
     const alert = handlePreInvocation(
       { ...base, hookEventName: "PreInvocation", invocationNum: 2, initialNumSteps: 13 },
       env
     );
     const alertMsg = alert.injectSteps?.[0]?.systemMessage?.systemMessage || "";
-    assert.match(alertMsg, /pre-compact-95/);
-    assert.match(alertMsg, /95%/);
+    assert.match(alertMsg, /\[baby-agy:pre-compact\]/);
+    assert.match(alertMsg, /90%/);
     assert.match(alertMsg, /wip_checkpoint\.md/);
     assert.match(alertMsg, /ONLY the live mental checkpoint of the CURRENT step/);
     assert.match(alertMsg, /keeps todo\.md <=6KB clean/);
 
-    // Next step still at 97% (496K) -> deduped, strictly {} (no spam!)
+    // Next step at 97% (496K) -> deduped, strictly {} (no spam!)
     fs.appendFileSync(
       transcriptPath,
       JSON.stringify({ step_index: 14, type: "PLANNER_RESPONSE", input_tokens: 4000, cache_read_tokens: 492000 }) + "\n"
@@ -348,7 +348,7 @@ test("Pre-compaction 95% alert fires once at >=95% of 512K (input_tokens + cache
       {}
     );
 
-    // Context drops from 496K to 60K after compaction -> fires post-compaction AND resets 95% latch
+    // Context drops from 496K to 60K after compaction -> fires post-compaction AND resets 90% latch
     fs.appendFileSync(
       transcriptPath,
       JSON.stringify({ step_index: 16, type: "PLANNER_RESPONSE", input_tokens: 60000, cache_read_tokens: 0 }) + "\n"
@@ -361,13 +361,13 @@ test("Pre-compaction 95% alert fires once at >=95% of 512K (input_tokens + cache
 
     fs.appendFileSync(
       transcriptPath,
-      JSON.stringify({ step_index: 18, type: "PLANNER_RESPONSE", input_tokens: 490000, cache_read_tokens: 0 }) + "\n"
+      JSON.stringify({ step_index: 18, type: "PLANNER_RESPONSE", input_tokens: 465000, cache_read_tokens: 0 }) + "\n"
     );
     const secondCycle = handlePreInvocation(
       { ...base, hookEventName: "PreInvocation", invocationNum: 1, initialNumSteps: 19 },
       env
     );
-    assert.match(secondCycle.injectSteps?.[0]?.systemMessage?.systemMessage || "", /pre-compact-95/);
+    assert.match(secondCycle.injectSteps?.[0]?.systemMessage?.systemMessage || "", /\[baby-agy:pre-compact\]/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }
@@ -624,6 +624,69 @@ test("POST_COMPACTION catches real CHECKPOINT even when its summary quotes [baby
       {}
     );
 
+    // Real-world regression (edf04799 L10373 -> L10375 -> L10376 + 3 tools -> L10380):
+    // CHECKPOINT carrying pre-compaction 484K tokens followed by a post-compaction PLANNER_RESPONSE (31K)
+    // whose parallel tool calls advance initialNumSteps by >4 steps MUST NOT falsely trigger ctx-drop!
+    fs.appendFileSync(
+      transcriptPath,
+      JSON.stringify({
+        step_index: 2400,
+        source: "SYSTEM",
+        type: "CHECKPOINT",
+        created_at: "2026-12-16T08:16:56Z",
+        input_tokens: 4694,
+        cache_read_tokens: 480000,
+        content: "# Resuming from a compaction"
+      }) + "\n"
+    );
+    const manualCompact = handlePreInvocation(
+      { ...base, hookEventName: "PreInvocation", invocationNum: 0, initialNumSteps: 2402 },
+      env
+    );
+    assert.match(manualCompact.injectSteps?.[0]?.systemMessage?.systemMessage || "", /post-compaction/);
+
+    fs.appendFileSync(
+      transcriptPath,
+      JSON.stringify({ step_index: 2403, type: "PLANNER_RESPONSE", input_tokens: 11756, cache_read_tokens: 20000 }) + "\n"
+    );
+    // Simulate 8 parallel tool steps pushing initialNumSteps from 2402 -> 2412 (delta = 10 >> 4)
+    assert.deepEqual(
+      handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 1, initialNumSteps: 2412 }, env),
+      {}
+    );
+
+    // Same-chunk auto-compaction (CHECKPOINT 521K + immediate PLANNER_RESPONSE 28K):
+    // fires post-compaction once and stores 28K (not 521K) so subsequent steps never false-trigger ctx-drop.
+    fs.appendFileSync(
+      transcriptPath,
+      JSON.stringify({
+        step_index: 2450,
+        source: "SYSTEM",
+        type: "CHECKPOINT",
+        created_at: "2026-12-16T09:00:00Z",
+        input_tokens: 1969,
+        cache_read_tokens: 520000,
+        content: "# Resuming from a compaction"
+      }) +
+        "\n" +
+        JSON.stringify({ step_index: 2451, type: "PLANNER_RESPONSE", input_tokens: 8521, cache_read_tokens: 20000 }) +
+        "\n"
+    );
+    const autoCompact = handlePreInvocation(
+      { ...base, hookEventName: "PreInvocation", invocationNum: 1, initialNumSteps: 2457 },
+      env
+    );
+    assert.match(autoCompact.injectSteps?.[0]?.systemMessage?.systemMessage || "", /post-compaction/);
+
+    fs.appendFileSync(
+      transcriptPath,
+      JSON.stringify({ step_index: 2458, type: "PLANNER_RESPONSE", input_tokens: 16000, cache_read_tokens: 50000 }) + "\n"
+    );
+    assert.deepEqual(
+      handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 2, initialNumSteps: 2468 }, env),
+      {}
+    );
+
     // Later: context climbs to 450K and drops to 40K WITHOUT an explicit CHECKPOINT type -> ctx-drop fallback catches it!
     fs.appendFileSync(
       transcriptPath,
@@ -642,6 +705,162 @@ test("POST_COMPACTION catches real CHECKPOINT even when its summary quotes [baby
       env
     );
     assert.match(cliffRes.injectSteps?.[0]?.systemMessage?.systemMessage || "", /post-compaction/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("Verbatim User Spine captures substantive directives, filters noise, collapses near-dups, and survives compaction", () => {
+  const repo = makeTempDir("baby-agy-user-spine-");
+  fs.mkdirSync(path.join(repo, ".git"));
+  fs.writeFileSync(path.join(repo, "todo.md"), MINIMAL_TODO, "utf8");
+  const transcriptPath = path.join(repo, "tr.jsonl");
+  fs.writeFileSync(transcriptPath, "", "utf8");
+
+  const base = {
+    conversationId: "conv-spine",
+    workspacePaths: [repo],
+    cwd: repo,
+    transcriptPath,
+    artifactDirectoryPath: path.join(repo, ".artifacts")
+  };
+  const env = { BABY_AGY_BRIDGE_PATH: path.join(repo, ".artifacts", "bridge.json") };
+
+  try {
+    handleSessionStart({ ...base, hookEventName: "SessionStart" }, env);
+
+    // Append mix of substantive directives, short acks, slash commands, and near-duplicate follow-up
+    const entries = [
+      {
+        step_index: 1,
+        type: "USER_INPUT",
+        content: "<USER_REQUEST>\n底座拆干净，不要留旧兼容分支，否则模型会被误导\n</USER_REQUEST>\n<ADDITIONAL_METADATA>ts</ADDITIONAL_METADATA>"
+      },
+      { step_index: 2, type: "USER_INPUT", content: "<USER_REQUEST>\n继续\n</USER_REQUEST>" },
+      { step_index: 3, type: "USER_INPUT", content: "<USER_REQUEST>\n/compact\n</USER_REQUEST>" },
+      {
+        step_index: 4,
+        type: "USER_INPUT",
+        content: "<USER_REQUEST>\n不需要的底座都拆干净，不要留旧兼容分支，否则模型会被误导，先核对现状\n</USER_REQUEST>"
+      },
+      {
+        step_index: 5,
+        type: "USER_INPUT",
+        content: "<USER_REQUEST>\n必须保证零缓存损耗，不要在平时稳态轮次注入任何冗余提示\n</USER_REQUEST>"
+      }
+    ];
+    fs.appendFileSync(transcriptPath, entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
+
+    // Idle PreInvocation silently captures directives in O(1) without injecting anything (0 cache bust!)
+    assert.deepEqual(
+      handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 0, initialNumSteps: 6 }, env),
+      {}
+    );
+
+    // Compaction occurs -> injects USER_INTENT_SPINE verbatim alongside todo.md
+    fs.appendFileSync(
+      transcriptPath,
+      JSON.stringify({ step_index: 7, type: "CHECKPOINT", created_at: "2026-12-16T10:00:00Z", content: "Compacted" }) + "\n"
+    );
+    const reanchor = handlePreInvocation(
+      { ...base, hookEventName: "PreInvocation", invocationNum: 0, initialNumSteps: 8 },
+      env
+    );
+    const msg = reanchor.injectSteps?.[0]?.systemMessage?.systemMessage || "";
+    assert.match(msg, /USER_INTENT_SPINE/);
+    assert.ok(msg.includes("不需要的底座都拆干净"), "keeps fresher near-duplicate directive");
+    assert.ok(!msg.includes("[step 1] 底座拆干净"), "collapses superseded near-duplicate");
+    assert.ok(msg.includes("必须保证零缓存损耗"), "keeps distinct directive");
+    assert.ok(!msg.includes("\n- [step 2]"), "filters short ack");
+    assert.ok(!msg.includes("/compact"), "filters slash commands");
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("PreToolUse auto-compaction Page Fault blocks blind post-compact edit without swallowing PreInvocation re-anchor", async () => {
+  const { handlePostToolUse, handlePreToolUse } = await import("../lib/handlers.mjs");
+  const repo = makeTempDir("baby-agy-page-fault-");
+  fs.mkdirSync(path.join(repo, ".git"));
+  fs.mkdirSync(path.join(repo, "src"));
+  fs.writeFileSync(path.join(repo, "todo.md"), MINIMAL_TODO, "utf8");
+  const codePath = path.join(repo, "src", "core.js");
+  fs.writeFileSync(codePath, "export const v = 1;\n", "utf8");
+  const transcriptPath = path.join(repo, "tr.jsonl");
+  fs.writeFileSync(
+    transcriptPath,
+    JSON.stringify({
+      step_index: 1,
+      type: "USER_INPUT",
+      content: "<USER_REQUEST>\n绝不能在压缩后跳过验收直接盲改核心模块\n</USER_REQUEST>"
+    }) + "\n",
+    "utf8"
+  );
+
+  const base = {
+    conversationId: "conv-page-fault",
+    workspacePaths: [repo],
+    cwd: repo,
+    transcriptPath,
+    artifactDirectoryPath: path.join(repo, ".artifacts")
+  };
+  const env = { BABY_AGY_BRIDGE_PATH: path.join(repo, ".artifacts", "bridge.json") };
+
+  try {
+    handleSessionStart({ ...base, hookEventName: "SessionStart" }, env);
+    // Read file BEFORE compaction so it is in seenFiles
+    handlePostToolUse(
+      { ...base, hookEventName: "PostToolUse", toolCall: { id: "r1", name: "read_file", args: { Path: codePath } } },
+      env
+    );
+
+    // Mid-turn AGY auto-compaction appends CHECKPOINT and skips PreInvocation before first tool call!
+    fs.appendFileSync(
+      transcriptPath,
+      JSON.stringify({
+        step_index: 50,
+        type: "CHECKPOINT",
+        created_at: "2026-12-16T11:00:00Z",
+        input_tokens: 5000,
+        cache_read_tokens: 510000,
+        content: "# Resuming from a compaction"
+      }) + "\n"
+    );
+
+    // 1. Read-only tool on first post-compaction turn stays 100% silent & allowed
+    const readAllow = handlePreToolUse(
+      { ...base, hookEventName: "PreToolUse", toolCall: { id: "r2", name: "read_file", args: { Path: codePath } } },
+      env
+    );
+    assert.equal(readAllow.decision, "allow");
+
+    // 2. Blind write tool immediately triggers Page Fault (prunes pre-compaction seenFiles + locks post-compaction-sync)
+    const writeDeny = handlePreToolUse(
+      {
+        ...base,
+        hookEventName: "PreToolUse",
+        toolCall: { id: "e1", name: "edit_file", args: { Path: codePath, Target: "v = 1", Replacement: "v = 2" } }
+      },
+      env
+    );
+    assert.equal(writeDeny.decision, "deny");
+    assert.match(writeDeny.reason, /\[baby-agy:post-compaction-sync\]/);
+
+    // 3. Immediately following PreInvocation STILL delivers full post-compaction re-anchor + backfilled USER_INTENT_SPINE!
+    const reanchor = handlePreInvocation(
+      { ...base, hookEventName: "PreInvocation", invocationNum: 1, initialNumSteps: 52 },
+      env
+    );
+    const msg = reanchor.injectSteps?.[0]?.systemMessage?.systemMessage || "";
+    assert.match(msg, /\[baby-agy:post-compaction\]/);
+    assert.match(msg, /USER_INTENT_SPINE/);
+    assert.ok(msg.includes("绝不能在压缩后跳过验收直接盲改核心模块"), "cold-start tail backfill recovers pre-SessionStart directive");
+
+    // 4. Subsequent PreInvocation is strictly {} (no double fire!)
+    assert.deepEqual(
+      handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 2, initialNumSteps: 53 }, env),
+      {}
+    );
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }
