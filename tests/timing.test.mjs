@@ -26,7 +26,7 @@ const TODO_BASIC = `# Timing Demo
 - [ ] T2 second task
 `;
 
-test("1. Adaptive timing: burn-rate lookahead fires early at 85% under heavy +55K bursts, stays quiet at 85% under +5K steps", () => {
+test("1. Adaptive timing: physical 1-step ceiling lookahead fires at 85% under +85K burst (435K+85K>=512K), stays quiet under +5K steps", () => {
   const repo = makeTempDir("baby-agy-lookahead-");
   const artDir = path.join(repo, ".artifacts");
   const transcriptPath = path.join(artDir, "tr.jsonl");
@@ -47,19 +47,35 @@ test("1. Adaptive timing: burn-rate lookahead fires early at 85% under heavy +55
     };
     handleSessionStart({ ...base, hookEventName: "SessionStart" }, env);
 
-    // Step 1: 380K -> quiet
+    // Quiet +5K step at 85% (430K -> 435K, projected 440K < 512K) -> stays completely silent!
     fs.appendFileSync(
       transcriptPath,
-      JSON.stringify({ step_index: 1, type: "PLANNER_RESPONSE", input_tokens: 380000, cache_read_tokens: 0 }) + "\n"
+      JSON.stringify({ step_index: 1, type: "PLANNER_RESPONSE", input_tokens: 430000, cache_read_tokens: 0 }) + "\n"
     );
     assert.deepEqual(handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 1 }, env), {});
-
-    // Step 2: +55K jump to 435K (85% of 512K); 435K + 55K = 490K >= 95% (486.4K) -> lookahead triggers pre-compact!
     fs.appendFileSync(
       transcriptPath,
       JSON.stringify({ step_index: 2, type: "PLANNER_RESPONSE", input_tokens: 435000, cache_read_tokens: 0 }) + "\n"
     );
-    const alert = handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 2 }, env);
+    assert.deepEqual(handlePreInvocation({ ...base, hookEventName: "PreInvocation", invocationNum: 2 }, env), {});
+
+    // Separate session with heavy +85K burst (350K -> 435K, 85%; 435K + 85K = 520K >= 512K ceiling) -> fires pre-compact!
+    const trBurst = path.join(artDir, "tr-burst.jsonl");
+    fs.writeFileSync(trBurst, "", "utf8");
+    const burstBase = { ...base, conversationId: "conv-lookahead-burst", transcriptPath: trBurst };
+    handleSessionStart({ ...burstBase, hookEventName: "SessionStart" }, env);
+
+    fs.appendFileSync(
+      trBurst,
+      JSON.stringify({ step_index: 1, type: "PLANNER_RESPONSE", input_tokens: 350000, cache_read_tokens: 0 }) + "\n"
+    );
+    assert.deepEqual(handlePreInvocation({ ...burstBase, hookEventName: "PreInvocation", invocationNum: 1 }, env), {});
+
+    fs.appendFileSync(
+      trBurst,
+      JSON.stringify({ step_index: 2, type: "PLANNER_RESPONSE", input_tokens: 435000, cache_read_tokens: 0 }) + "\n"
+    );
+    const alert = handlePreInvocation({ ...burstBase, hookEventName: "PreInvocation", invocationNum: 2 }, env);
     const msg = alert.injectSteps?.[0]?.systemMessage?.systemMessage || "";
     assert.match(msg, /\[baby-agy:pre-compact\]/);
     assert.match(msg, /85%/);

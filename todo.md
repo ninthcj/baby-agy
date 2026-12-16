@@ -15,8 +15,7 @@
 ## Ledger
 - [x] **S1**: Fix post-compaction `ctx-drop` double-fire epoch bug in `lib/transcript.mjs` (`docs/domains/transcript-and-compaction.md`)
 <!-- OVERWRITE ZONE -->
-## S6 (Adaptive Dual-Mode Timing: Auto Lookahead/Ceiling + Manual Golden-Window HUD — Complete)
+## S7 (Eliminate Magic Numbers & Annotate Remaining Bounds — Complete)
 - **ACTIVE_DOMAINS:** `transcript-and-compaction`, `hooks-and-state`
-- [x] `S6.1` Upgrade `lib/state.mjs` and `lib/transcript.mjs` (`BABY_AGY_PRE_COMPACT_MODE=auto|manual|off`, 3-step lookahead, empirical ceiling calibration, epoch-scoped doom-loop state, `editOpsSinceTodo`)
-- [x] `S6.2` Wire human-side `contextUsage` & `>=65%` golden `/compact` window into `lib/handlers.mjs`, `lib/surface.mjs`, `lib/workspace-bridge.mjs`, `lib/sidecar-service.mjs`, `cli/statusline.mjs`; add `mid-run-nudge` 2-op + priority gating
-- [x] `S6.3` Add tests in `tests/timing.test.mjs`, align existing tests, run `node --test` (63/63 pass), archive docs, and push to GitHub
+- [x] `S7.1` Replace `0.78`/`0.95` lookahead magic ratios with physical ceiling inequality (`tokens >= resetThreshold && tokens + maxRecentDelta >= contextWindow`), derive `MAX_USER_SPINE_BYTES = Math.floor(MAX_TODO_BYTES / 4)`, replace `0.7`/`6` bigram magic thresholds with exact containment in `lib/transcript.mjs`, and annotate remaining caps in `lib/{transcript,ratchet,doc-sync}.mjs`
+- [x] `S7.2` Strengthen `tests/timing.test.mjs` & align `tests/transcript.test.mjs`, verify `node --test` (63/63 pass), update docs, and push to GitHub

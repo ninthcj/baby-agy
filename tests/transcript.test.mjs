@@ -740,7 +740,7 @@ test("Verbatim User Spine faithfully captures all non-slash directives (includin
       {
         step_index: 3,
         type: "USER_INPUT",
-        content: "<USER_REQUEST>\n不需要的底座都拆干净，不要留旧兼容分支，否则模型会被误导，先核对现状\n</USER_REQUEST>"
+        content: "<USER_REQUEST>\n不需要的都处理掉，底座拆干净，不要留旧兼容分支，否则模型会被误导，先核对现状\n</USER_REQUEST>"
       },
       { step_index: 4, type: "USER_INPUT", content: "<USER_REQUEST>\n先停下\n</USER_REQUEST>" },
       { step_index: 5, type: "USER_INPUT", content: "<USER_REQUEST>\n加上zh吧，开始\n</USER_REQUEST>" },
@@ -770,8 +770,8 @@ test("Verbatim User Spine faithfully captures all non-slash directives (includin
     );
     const msg = reanchor.injectSteps?.[0]?.systemMessage?.systemMessage || "";
     assert.match(msg, /USER_INTENT_SPINE/);
-    assert.ok(msg.includes("不需要的底座都拆干净"), "keeps fresher near-duplicate directive");
-    assert.ok(!msg.includes("[step 1] 底座拆干净"), "collapses superseded near-duplicate");
+    assert.ok(msg.includes("不需要的都处理掉，底座拆干净"), "keeps fresher superset directive");
+    assert.ok(!msg.includes("[step 1] 底座拆干净"), "collapses superseded exact-substring duplicate");
     assert.ok(msg.includes("[step 4] 先停下"), "preserves 3-char critical directive");
     assert.ok(msg.includes("[step 5] 加上zh吧，开始"), "preserves 8-char scope directive");
     assert.ok(msg.includes("[step 6] A然后B"), "preserves 4-char sequencing choice");
