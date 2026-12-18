@@ -857,6 +857,9 @@ test("PreToolUse auto-compaction Page Fault blocks blind post-compact edit witho
     );
     const msg = reanchor.injectSteps?.[0]?.systemMessage?.systemMessage || "";
     assert.match(msg, /\[baby-agy:post-compaction\]/);
+    assert.match(msg, /<=3-line sync note/);
+    assert.match(msg, /never invent from memory/);
+    assert.match(msg, /proceed immediately without pausing/);
     assert.match(msg, /USER_INTENT_SPINE/);
     assert.ok(msg.includes("绝不能在压缩后跳过验收直接盲改核心模块"), "cold-start tail backfill recovers pre-SessionStart directive");
 
